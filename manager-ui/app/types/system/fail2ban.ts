@@ -6,10 +6,8 @@ export interface Fail2banBan {
 
 export interface Fail2banJail {
   name: string;
-  currentlyFailed: number;
-  totalFailed: number;
   currentlyBanned: number;
-  totalBanned: number;
+  recentBans: number;
   bantime: number;
   findtime: number;
   maxretry: number;
