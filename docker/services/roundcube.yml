@@ -7,7 +7,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    image: roundcube/roundcubemail:1.6.10-apache
+    image: roundcube/roundcubemail:1.6.22-apache
     environment:
       ROUNDCUBEMAIL_DB_TYPE: mysql
       ROUNDCUBEMAIL_DB_HOST: mail-mariadb
