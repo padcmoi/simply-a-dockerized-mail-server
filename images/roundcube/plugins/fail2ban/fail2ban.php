@@ -8,6 +8,7 @@ class fail2ban extends rcube_plugin
     public function init()
     {
         $this->add_hook('startup', [$this, 'refuse_banned']);
+        $this->add_hook('startup', [$this, 'refuse_unsafe_upload']);
         $this->add_hook('login_failed', [$this, 'record_failure']);
     }
 
@@ -15,11 +16,23 @@ class fail2ban extends rcube_plugin
     {
         $ip = rcube_utils::remote_addr();
         if ($ip !== '' && self::is_banned($ip)) {
-            http_response_code(403);
-            header('Content-Type: text/plain; charset=utf-8');
-            header('Cache-Control: no-store');
-            echo "403 Forbidden\n";
-            exit;
+            self::forbidden();
+        }
+
+        return $args;
+    }
+
+    public function refuse_unsafe_upload($args)
+    {
+        if (($args['task'] ?? '') !== 'settings' || ($args['action'] ?? '') !== 'upload') {
+            return $args;
+        }
+
+        $from = rcube_utils::get_input_string('_from', rcube_utils::INPUT_GET);
+        $type = preg_replace('/(add|edit)-/', '', $from);
+        if (!preg_match('/^[\w.-]+$/i', $type)) {
+            rcube::write_log('errors', sprintf('Settings upload from %s refused: the URL parameter "_from" contains disallowed characters', rcube_utils::remote_addr()));
+            self::forbidden();
         }
 
         return $args;
@@ -49,5 +62,14 @@ class fail2ban extends rcube_plugin
         }
 
         return false;
+    }
+
+    private static function forbidden(): void
+    {
+        http_response_code(403);
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo "403 Forbidden\n";
+        exit;
     }
 }
