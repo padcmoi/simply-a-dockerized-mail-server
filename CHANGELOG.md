@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.1] - 2026-12-11
+
+### Fixed
+
+- The webmail moves from Roundcube 1.6.10 to 1.6.22, which closes CVE-2025-49113, listed by CISA as actively exploited, a code execution open to any signed-in mailbox through the `_from` parameter of the settings upload, along with the flaws fixed by every release in between; the fail2ban plugin, mounted live in the running container, refuses that parameter as Roundcube 1.6.11 does, so a server closes CVE-2025-49113 with its `git pull` alone, and its next `./update.sh full` recreates the container on the new image _(roundcube)_ [2245196](https://github.com/padcmoi/simply-a-dockerized-mail-server/commit/2245196ed25d690fd37ca743c100756455d153f8) (11-12-2026)
+
 ## [2.0.0] - 2026-10-17
 
 ### Changed

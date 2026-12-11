@@ -20,7 +20,7 @@ updated on every delivery via dict-sql.
 | `mail-opendmarc`   | alpine:3.20         | DMARC validation milter (8893)                                                                                                                         |
 | `mail-clamav`      | alpine:3.20         | Optional anti-virus (compose profile `antivirus`)                                                                                                      |
 | `mail-fail2ban`    | alpine:3.20         | Bans on auth / RBL hits, host network                                                                                                                  |
-| `mail-roundcube`   | roundcube:1.6.10    | Webmail                                                                                                                                                |
+| `mail-roundcube`   | roundcube:1.6.22    | Webmail                                                                                                                                                |
 | `mail-manager-api` | NestJS 11           | REST CRUD (domains/users/aliases/quotas/sieve) + JWT auth                                                                                              |
 | `mail-manager-ui`  | Nuxt 3 + Nuxt UI v4 | Admin SPA, Nitro proxies `/api` to manager-api                                                                                                         |
 
