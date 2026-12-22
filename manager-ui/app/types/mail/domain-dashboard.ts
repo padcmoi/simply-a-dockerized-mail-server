@@ -69,7 +69,11 @@ export interface SpfRecord {
   ips: string[];
   published: string | null;
   multiple: boolean;
+  // In relay mode: every relay's mechanism is in the published record.
   covered: boolean;
+  outboundMode: "local" | "relay";
+  // Empty in local mode.
+  relays: { host: string; spf: string; present: boolean }[];
   error: string | null;
 }
 

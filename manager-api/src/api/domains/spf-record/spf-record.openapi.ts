@@ -19,7 +19,9 @@ export const SpfRecordDocs = () =>
         "(`all` or `redirect=`, `-all` when it has none) are kept, and any other address is left out. `published` is the " +
         "first SPF record DNS answers today, null when there is none (`error` then says why), `multiple` whether DNS answers more than " +
         "one (which makes SPF fail), and `covered` whether the published record already authorizes every address of the server, " +
-        "through `ip4`, `a` or `mx`.",
+        "through `ip4`, `a` or `mx`. `outboundMode` is how this server sends: in `relay` mode `txtRecord` also holds the mechanism of " +
+        "each relay (`relays[].spf`), `relays[].present` says whether the published record already grants it, and `covered` is true " +
+        "when it grants every relay, the mail of the domain then leaving from the relays' servers.",
     }),
     ApiResponse({
       status: 200,
@@ -33,6 +35,8 @@ export const SpfRecordDocs = () =>
           published: "v=spf1 include:_spf.example.net ~all",
           multiple: false,
           covered: false,
+          outboundMode: "local",
+          relays: [],
           error: null,
         },
       },

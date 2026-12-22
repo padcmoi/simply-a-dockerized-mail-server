@@ -1,7 +1,23 @@
 export function spfStateOf(record: SpfRecord) {
   if (!record.published) return "missing";
   if (record.multiple) return "multiple";
-  return record.covered ? "ok" : "notCovered";
+  const relay = record.outboundMode === "relay";
+  if (record.covered) return relay ? "relayOk" : "ok";
+  return relay ? "relayMissing" : "notCovered";
+}
+
+export function spfStateOk(state: ReturnType<typeof spfStateOf>) {
+  return state === "ok" || state === "relayOk";
+}
+
+export function spfParamsOf(record: SpfRecord) {
+  return {
+    ips: record.ips.join(", "),
+    missing: record.relays
+      .filter((relay) => !relay.present)
+      .map((relay) => relay.spf)
+      .join(", "),
+  };
 }
 
 export function useDomainSpfRecord(domainId: () => number | null) {

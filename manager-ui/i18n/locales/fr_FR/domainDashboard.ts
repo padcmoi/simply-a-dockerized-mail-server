@@ -21,12 +21,17 @@ export default {
     state: {
       ok: "L'enregistrement SPF publié autorise ce serveur à envoyer pour le domaine",
       notCovered: "L'enregistrement SPF publié n'autorise pas ce serveur ({ips}) à envoyer pour le domaine",
+      relayOk: "L'enregistrement SPF publié autorise tous les relais d'envoi à envoyer pour le domaine",
+      relayMissing: "L'enregistrement SPF publié n'autorise pas encore tous les relais d'envoi ({missing})",
       multiple: "Plusieurs enregistrements SPF sont publiés, ce qui fait échouer SPF : il ne doit en rester qu'un",
       missing: "Aucun enregistrement SPF n'est publié pour ce domaine",
     },
     seeAdmin: "L'enregistrement à publier est dans la page Administration.",
     recheck: "Revérifier le DNS",
     hint: "Enregistrement TXT à publier sur le domaine lui-même. Il autorise {host} ({ips}) à envoyer pour ce domaine. Du SPF publié, seuls les services tiers (include, a, exists) et la terminaison sont repris ; toute autre adresse IP est retirée.",
+    relayHint:
+      "Enregistrement TXT à publier sur le domaine lui-même. Le serveur envoie par relais : l'enregistrement autorise les relais ({mechanisms}), et garde {host} pour un retour au mode local. Du SPF publié, seuls les services tiers (include, a, exists) et la terminaison sont repris.",
+    relaysTitle: "Relais d'envoi, et leur présence dans le SPF publié :",
     noAddress: "{host} ne résout vers aucune adresse IPv4 : l'enregistrement ne peut pas encore autoriser ce serveur.",
     published: "Publié aujourd'hui :",
     notPublished: "Aucun enregistrement SPF publié pour ce domaine",

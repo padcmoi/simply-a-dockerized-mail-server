@@ -5,6 +5,7 @@ import { DomainPermissionGuard } from "../../../core/custom-permission-guard/dom
 import { GlobalPermissionGuard } from "../../../core/custom-permission-guard/global-permission.guard";
 import { RequireDomainPermissions } from "../../../core/custom-permission-guard/require-permissions.decorator";
 import { VirtualDomain } from "../../../core/entities/virtual-domain.entity";
+import { PostfixSettingsService } from "../../../core/postfix/postfix-settings.service";
 import { SpfRecordApi, SpfRecordDocs } from "./spf-record.openapi";
 import { SpfRecordService } from "./spf-record.service";
 
@@ -15,7 +16,8 @@ export class SpfRecordController {
   constructor(
     @InjectRepository(VirtualDomain)
     private readonly domains: Repository<VirtualDomain>,
-    private readonly records: SpfRecordService
+    private readonly records: SpfRecordService,
+    private readonly postfix: PostfixSettingsService
   ) {}
 
   @Get()
@@ -24,6 +26,6 @@ export class SpfRecordController {
   async describe(@Param("domainId", ParseIntPipe) domainId: number) {
     const found = await this.domains.findOne({ where: { id: domainId } });
     if (!found) throw new NotFoundException(`Domain #${domainId} not found`);
-    return this.records.describe(found.domain);
+    return this.records.describe(found.domain, await this.postfix.outbound());
   }
 }

@@ -85,6 +85,8 @@ describe("SpfRecordService", () => {
       published: "v=spf1 mx -all",
       multiple: false,
       covered: true,
+      outboundMode: "local",
+      relays: [],
       error: null,
     });
   });
@@ -157,6 +159,59 @@ describe("the SPF record in relay mode", () => {
     expect(spfHolds("v=spf1 mx +INCLUDE:Spf.Relay.Test -all", "include:spf.relay.test")).toBe(true);
     expect(spfHolds("v=spf1 mx ~include:spf.relay.test -all", "include:spf.relay.test")).toBe(false);
     expect(spfHolds("v=spf1 mx include:spf.relay.test.evil -all", "include:spf.relay.test")).toBe(false);
+  });
+
+  describe("SpfRecordService.describe", () => {
+    let svc: SpfRecordService;
+    const outbound = {
+      mode: "relay" as const,
+      relays: [
+        { host: "smtp.relay.test", spf: "include:spf.relay.test" },
+        { host: "backup.relay.test", spf: "include:spf.backup.test" },
+      ],
+    };
+
+    beforeEach(() => {
+      vi.restoreAllMocks();
+      vi.stubEnv("MAIL_HOSTNAME", "mail.example.org");
+      svc = new SpfRecordService();
+      vi.spyOn(dns, "resolve4").mockResolvedValue(["203.0.113.10"]);
+      vi.spyOn(dns, "resolveMx").mockResolvedValue([]);
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    const published = (record: string) => vi.spyOn(dns, "resolveTxt").mockResolvedValue([[record]]);
+
+    it("is covered once every relay is granted, the server's own address no longer deciding", async () => {
+      published("v=spf1 include:spf.relay.test include:spf.backup.test -all");
+      await expect(svc.describe("example.org", outbound)).resolves.toMatchObject({
+        outboundMode: "relay",
+        covered: true,
+        relays: [
+          { host: "smtp.relay.test", spf: "include:spf.relay.test", present: true },
+          { host: "backup.relay.test", spf: "include:spf.backup.test", present: true },
+        ],
+        txtRecord: "v=spf1 mx ip4:203.0.113.10 include:spf.relay.test include:spf.backup.test -all",
+      });
+    });
+
+    it("is not covered while one relay is missing, and proposes the record that adds it", async () => {
+      published("v=spf1 mx include:spf.relay.test -all");
+      await expect(svc.describe("example.org", outbound)).resolves.toMatchObject({
+        covered: false,
+        relays: [{ present: true }, { present: false }],
+        txtRecord: "v=spf1 mx ip4:203.0.113.10 include:spf.relay.test include:spf.backup.test -all",
+      });
+    });
+
+    it("grants nothing without a published record", async () => {
+      vi.spyOn(dns, "resolveTxt").mockRejectedValue(Object.assign(new Error("nx"), { code: "ENODATA" }));
+      await expect(svc.describe("example.org", outbound)).resolves.toMatchObject({
+        covered: false,
+        published: null,
+        relays: [{ present: false }, { present: false }],
+      });
+    });
   });
 
   describe("SpfRecordService.relayPlan", () => {

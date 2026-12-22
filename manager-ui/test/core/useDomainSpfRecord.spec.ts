@@ -8,7 +8,7 @@ beforeEach(() => {
   vi.stubGlobal("useApi", () => ({ call }));
 });
 
-const { spfStateOf, useDomainSpfRecord } = await import("~/composables/useDomainSpfRecord");
+const { spfStateOf, spfStateOk, spfParamsOf, useDomainSpfRecord } = await import("~/composables/useDomainSpfRecord");
 
 const record = (overrides: Partial<SpfRecord> = {}): SpfRecord => ({
   dnsName: "example.org",
@@ -18,9 +18,16 @@ const record = (overrides: Partial<SpfRecord> = {}): SpfRecord => ({
   published: "v=spf1 mx -all",
   multiple: false,
   covered: true,
+  outboundMode: "local",
+  relays: [],
   error: null,
   ...overrides,
 });
+
+const RELAYS = [
+  { host: "smtp-relay.example.net", spf: "include:spf.example.net", present: true },
+  { host: "backup.example.org", spf: "ip4:198.51.100.0/24", present: false },
+];
 
 describe("spfStateOf", () => {
   it("says missing, then several records, then whether the server is covered", () => {
@@ -28,6 +35,21 @@ describe("spfStateOf", () => {
     expect(spfStateOf(record({ multiple: true }))).toBe("multiple");
     expect(spfStateOf(record({ covered: false }))).toBe("notCovered");
     expect(spfStateOf(record())).toBe("ok");
+  });
+
+  it("in relay mode, says whether every relay is in the published record", () => {
+    expect(spfStateOf(record({ outboundMode: "relay", relays: RELAYS, covered: false }))).toBe("relayMissing");
+    expect(spfStateOf(record({ outboundMode: "relay", relays: RELAYS, covered: true }))).toBe("relayOk");
+    expect(spfStateOf(record({ outboundMode: "relay", relays: RELAYS, published: null }))).toBe("missing");
+    expect(spfStateOk("relayOk")).toBe(true);
+    expect(spfStateOk("relayMissing")).toBe(false);
+  });
+
+  it("names the server's addresses and the relays the record still lacks", () => {
+    expect(spfParamsOf(record({ ips: ["203.0.113.10", "203.0.113.11"], relays: RELAYS }))).toEqual({
+      ips: "203.0.113.10, 203.0.113.11",
+      missing: "ip4:198.51.100.0/24",
+    });
   });
 });
 

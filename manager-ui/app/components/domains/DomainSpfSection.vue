@@ -7,7 +7,21 @@ const { t } = useI18n();
 const { data: record, status, refresh } = useDomainSpfRecord(() => domainId);
 
 const state = computed(() => (record.value ? spfStateOf(record.value) : null));
-const ips = computed(() => record.value?.ips.join(", ") ?? "");
+const params = computed(() => (record.value ? spfParamsOf(record.value) : { ips: "", missing: "" }));
+const ok = computed(() => state.value !== null && spfStateOk(state.value));
+const hint = computed(() => {
+  const current = record.value;
+  if (!current) return "";
+  if (current.outboundMode === "relay") {
+    return t("domainDashboard.spf.relayHint", {
+      mechanisms: current.relays.map((relay) => relay.spf).join(", "),
+      host: current.mailHost,
+    });
+  }
+  return current.ips.length
+    ? t("domainDashboard.spf.hint", { ips: params.value.ips, host: current.mailHost })
+    : t("domainDashboard.spf.noAddress", { host: current.mailHost });
+});
 </script>
 
 <template>
@@ -29,12 +43,8 @@ const ips = computed(() => record.value?.ips.join(", ") ?? "");
       <div class="flex items-center justify-between gap-2 flex-wrap">
         <div class="flex items-center gap-2 min-w-0 flex-wrap">
           <UIcon name="i-lucide-send-horizontal" class="text-warning shrink-0" />
-          <UTooltip :text="t(`domainDashboard.spf.state.${state}`, { ips })">
-            <UBadge
-              :color="state === 'ok' ? 'success' : 'error'"
-              variant="subtle"
-              :icon="state === 'ok' ? 'i-lucide-shield-check' : 'i-lucide-shield-x'"
-            >
+          <UTooltip :text="t(`domainDashboard.spf.state.${state}`, params)">
+            <UBadge :color="ok ? 'success' : 'error'" variant="subtle" :icon="ok ? 'i-lucide-shield-check' : 'i-lucide-shield-x'">
               SPF
             </UBadge>
           </UTooltip>
@@ -76,13 +86,22 @@ const ips = computed(() => record.value?.ips.join(", ") ?? "");
         </div>
       </div>
 
-      <p class="text-xs text-muted">
-        {{
-          record.ips.length
-            ? t("domainDashboard.spf.hint", { ips, host: record.mailHost })
-            : t("domainDashboard.spf.noAddress", { host: record.mailHost })
-        }}
-      </p>
+      <p class="text-xs text-muted">{{ hint }}</p>
+
+      <div v-if="record.relays.length" class="space-y-1 text-xs">
+        <p class="text-muted">{{ t("domainDashboard.spf.relaysTitle") }}</p>
+        <ul class="space-y-1">
+          <li v-for="relay in record.relays" :key="`${relay.host}-${relay.spf}`" class="flex items-center gap-2 min-w-0">
+            <UIcon
+              :name="relay.present ? 'i-lucide-check' : 'i-lucide-x'"
+              class="shrink-0"
+              :class="relay.present ? 'text-success' : 'text-error'"
+            />
+            <span class="font-mono break-all">{{ relay.spf }}</span>
+            <span class="text-muted truncate">{{ relay.host }}</span>
+          </li>
+        </ul>
+      </div>
 
       <UAlert
         v-if="state === 'multiple'"

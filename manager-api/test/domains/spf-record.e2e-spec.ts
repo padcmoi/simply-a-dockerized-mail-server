@@ -4,11 +4,14 @@ import { getRepositoryToken } from "@nestjs/typeorm";
 import { SpfRecordController } from "../../src/api/domains/spf-record/spf-record.controller";
 import { SpfRecordService } from "../../src/api/domains/spf-record/spf-record.service";
 import { VirtualDomain } from "../../src/core/entities/virtual-domain.entity";
+import { PostfixSettingsService } from "../../src/core/postfix/postfix-settings.service";
 import { buildHarness, ROOT, USER, type Harness } from "../helpers/e2e";
 
 describe("SpfRecordController (e2e: auth + ACL + behavior)", () => {
   let h: Harness;
   const records = { describe: vi.fn() };
+  const LOCAL = { mode: "local", relays: [] };
+  const postfix = { outbound: vi.fn(async () => LOCAL) };
   const domainState = { ownerId: null as string | null, missing: false };
   const domainRepo = {
     findOne: vi.fn(async ({ where }: { where: { id: number } }) =>
@@ -22,6 +25,7 @@ describe("SpfRecordController (e2e: auth + ACL + behavior)", () => {
       controllers: [SpfRecordController],
       providers: [
         { provide: SpfRecordService, useValue: records },
+        { provide: PostfixSettingsService, useValue: postfix },
         { provide: getRepositoryToken(VirtualDomain), useValue: domainRepo },
       ],
     });
@@ -71,7 +75,7 @@ describe("SpfRecordController (e2e: auth + ACL + behavior)", () => {
     h.cpg.grantDomain(1, "admin", "access", "view-admin-page");
     const res = await api().get(url).set("Authorization", auth(USER)).expect(200);
     expect(res.body.dnsName).toBe("d1.test");
-    expect(records.describe).toHaveBeenCalledWith("d1.test");
+    expect(records.describe).toHaveBeenCalledWith("d1.test", LOCAL);
   });
 
   it("200 for the domain's owner", async () => {
@@ -81,7 +85,7 @@ describe("SpfRecordController (e2e: auth + ACL + behavior)", () => {
 
   it("200 for root", async () => {
     await api().get("/api/v1/domains/7/spf-record").set("Authorization", auth(ROOT)).expect(200);
-    expect(records.describe).toHaveBeenCalledWith("d7.test");
+    expect(records.describe).toHaveBeenCalledWith("d7.test", LOCAL);
   });
 
   it("404 for a domain that does not exist", async () => {

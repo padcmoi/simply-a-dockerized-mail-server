@@ -1661,10 +1661,19 @@ export interface Locales {
     spf: {
       title: string;
       loadFailed: string;
-      state: { ok: string; notCovered: string; multiple: string; missing: string };
+      state: {
+        ok: string;
+        notCovered: string;
+        relayOk: string;
+        relayMissing: string;
+        multiple: string;
+        missing: string;
+      };
       seeAdmin: string;
       recheck: string;
       hint: string;
+      relayHint: string;
+      relaysTitle: string;
       noAddress: string;
       published: string;
       notPublished: string;

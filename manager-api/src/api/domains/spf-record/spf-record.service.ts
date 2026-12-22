@@ -32,6 +32,11 @@ export function spfHolds(record: string, mechanism: string): boolean {
   return spfTerms(record).some((term) => passing(term) === wanted);
 }
 
+export interface SpfOutbound {
+  mode: "local" | "relay";
+  relays: { host: string; spf: string }[];
+}
+
 // The server stays in the record, so going back to local needs no DNS change.
 export function recommendedSpfRecord(published: string | null, ips: string[], relayMechanisms: string[] = []): string {
   const ours = ["mx", ...ips.map((ip) => `ip4:${ip}`), ...relayMechanisms.map((mechanism) => mechanism.toLowerCase())];
@@ -107,23 +112,34 @@ export class SpfRecordService {
     return { mailHost, ips, domains: plans };
   }
 
-  async describe(domain: string) {
+  async describe(domain: string, outbound: SpfOutbound = { mode: "local", relays: [] }) {
     const name = domain.toLowerCase();
     const mailHost = (process.env.MAIL_HOSTNAME ?? "").toLowerCase();
     const [{ records, error }, ips] = await Promise.all([this.txt(name), mailHost ? this.addresses(mailHost) : []]);
     const published = records[0] ?? null;
-    const covered =
-      published !== null &&
-      ips.length > 0 &&
-      (await Promise.all(ips.map((ip) => this.authorizes(name, published, ip)))).every(Boolean);
+    const relayMode = outbound.mode === "relay";
+    const relays = relayMode
+      ? outbound.relays.map((relay) => ({
+          host: relay.host,
+          spf: relay.spf.toLowerCase(),
+          present: published !== null && spfHolds(published, relay.spf),
+        }))
+      : [];
+    const covered = relayMode
+      ? published !== null && relays.every((relay) => relay.present)
+      : published !== null &&
+        ips.length > 0 &&
+        (await Promise.all(ips.map((ip) => this.authorizes(name, published, ip)))).every(Boolean);
     return {
       dnsName: name,
-      txtRecord: recommendedSpfRecord(published, ips),
+      txtRecord: recommendedSpfRecord(published, ips, [...new Set(relays.map((relay) => relay.spf))]),
       mailHost,
       ips,
       published,
       multiple: records.length > 1,
       covered,
+      outboundMode: outbound.mode,
+      relays,
       error,
     };
   }

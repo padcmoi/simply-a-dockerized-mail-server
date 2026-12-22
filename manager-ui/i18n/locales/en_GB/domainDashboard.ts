@@ -21,12 +21,17 @@ export default {
     state: {
       ok: "The published SPF record authorizes this server to send for the domain",
       notCovered: "The published SPF record does not authorize this server ({ips}) to send for the domain",
+      relayOk: "The published SPF record authorizes every sending relay to send for the domain",
+      relayMissing: "The published SPF record does not authorize every sending relay yet ({missing})",
       multiple: "Several SPF records are published, which makes SPF fail: only one may remain",
       missing: "No SPF record is published for this domain",
     },
     seeAdmin: "The record to publish is on the Administration page.",
     recheck: "Check DNS again",
     hint: "TXT record to publish on the domain itself. It authorizes {host} ({ips}) to send for this domain. From the published SPF, only the third-party senders (include, a, exists) and its ending are kept; any other IP address is left out.",
+    relayHint:
+      "TXT record to publish on the domain itself. The server sends through relays: the record authorizes the relays ({mechanisms}), and keeps {host} for a return to local mode. From the published SPF, only the third-party senders (include, a, exists) and its ending are kept.",
+    relaysTitle: "Sending relays, and whether the published SPF holds them:",
     noAddress: "{host} resolves to no IPv4 address: the record cannot authorize this server yet.",
     published: "Published today:",
     notPublished: "No SPF record published for this domain",
