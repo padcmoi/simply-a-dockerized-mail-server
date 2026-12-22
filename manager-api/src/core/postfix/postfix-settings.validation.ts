@@ -103,6 +103,8 @@ export const outboundSchema = z
   .object({
     mode: z.enum(OUTBOUND_MODES),
     relays: z.array(relayInputSchema).max(MAX_RELAYS),
+    // Left out by a client that does not know it: the stored choice stays.
+    dmarcReports: z.boolean().optional(),
   })
   .strict()
   .superRefine((v, ctx) => {

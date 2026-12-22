@@ -10,6 +10,7 @@ export function usePostfixOutbound() {
   // Sent back as is in local mode, so the relays and their keys wait for a
   // return to relay mode.
   const kept = ref<RelayView[]>([]);
+  const dmarcReports = ref(false);
   const testing = ref<string | null>(null);
   const verdicts = ref<Record<string, { signature: string; verdict: RelayVerdict }>>({});
   let seq = 0;
@@ -42,6 +43,7 @@ export function usePostfixOutbound() {
 
   function fill(view: OutboundView) {
     mode.value = view.mode;
+    dmarcReports.value = view.dmarcReports;
     kept.value = view.relays;
     relays.value = view.relays.map(fromView);
   }
@@ -144,6 +146,7 @@ export function usePostfixOutbound() {
 
   function reset() {
     mode.value = "local";
+    dmarcReports.value = false;
   }
 
   function body() {
@@ -151,6 +154,7 @@ export function usePostfixOutbound() {
       return {
         mode: "local",
         relays: kept.value.map(({ id, provider, host, port, username, spf }) => ({ id, provider, host, port, username, spf })),
+        dmarcReports: dmarcReports.value,
       };
     }
     return {
@@ -164,6 +168,7 @@ export function usePostfixOutbound() {
         spf: relay.spf.trim(),
         ...(relay.secret ? { secret: relay.secret } : {}),
       })),
+      dmarcReports: dmarcReports.value,
     };
   }
 
@@ -209,6 +214,7 @@ export function usePostfixOutbound() {
     mode,
     relays,
     kept,
+    dmarcReports,
     testing,
     errors,
     valid,

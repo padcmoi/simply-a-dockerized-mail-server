@@ -361,6 +361,7 @@ export interface Locales {
         kept: string;
         forget: string;
         orderHint: string;
+        dmarcReports: { label: string; hint: string; settings: string };
         relayTitle: string;
         primary: string;
         fallback: string;
@@ -2708,7 +2709,7 @@ export interface Locales {
     };
     outgoingStatus: { sent: string; failed: string; skipped: string };
     inboxStatus: { imported: string; duplicate: string; "not-a-report": string; failed: string };
-    reason: { "too-large": string; "not-authorized": string };
+    reason: { "too-large": string; "not-authorized": string; "relay-mode": string };
     verdict: { pass: string; fail: string };
     disposition: { none: string; quarantine: string; reject: string };
     settings: {

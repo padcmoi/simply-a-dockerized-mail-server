@@ -47,6 +47,8 @@ export interface RelayView {
 export interface OutboundView {
   mode: OutboundMode;
   relays: RelayView[];
+  // In relay mode: whether the DMARC aggregate reports go out through the relays.
+  dmarcReports: boolean;
 }
 
 // `stored`: what the server holds. It drops the key once the host or the port changes.

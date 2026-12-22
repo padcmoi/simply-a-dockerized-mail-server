@@ -42,7 +42,7 @@ describe("usePostfixOutbound", () => {
 
   it("keeps a stored key while the relay points at the same server, and drops it otherwise", () => {
     const outbound = usePostfixOutbound();
-    outbound.fill({ mode: "relay", relays: [STORED] });
+    outbound.fill({ mode: "relay", relays: [STORED], dmarcReports: false });
     const [relay] = outbound.relays.value;
     expect(outbound.keyKept(relay!)).toBe(true);
     expect(outbound.valid.value).toBe(true);
@@ -58,6 +58,7 @@ describe("usePostfixOutbound", () => {
           spf: "include:spf.brevo.com",
         },
       ],
+      dmarcReports: false,
     });
     relay!.port = 2525;
     expect(outbound.keyKept(relay!)).toBe(false);
@@ -149,7 +150,7 @@ describe("usePostfixOutbound", () => {
 
   it("in local mode, sends back the stored relays untouched, or none once forgotten", () => {
     const outbound = usePostfixOutbound();
-    outbound.fill({ mode: "relay", relays: [STORED] });
+    outbound.fill({ mode: "relay", relays: [STORED], dmarcReports: false });
     outbound.relays.value[0]!.host = "edited.example.net";
     outbound.setMode("local");
     expect(outbound.valid.value).toBe(true);
@@ -165,14 +166,27 @@ describe("usePostfixOutbound", () => {
           spf: "include:spf.brevo.com",
         },
       ],
+      dmarcReports: false,
     });
     outbound.forget();
-    expect(outbound.body()).toEqual({ mode: "local", relays: [] });
+    expect(outbound.body()).toEqual({ mode: "local", relays: [], dmarcReports: false });
+  });
+
+  it("sends the DMARC reports choice in both modes, and goes back to keeping them off the relays on reset", () => {
+    const outbound = usePostfixOutbound();
+    outbound.fill({ mode: "relay", relays: [STORED], dmarcReports: true });
+    expect(outbound.dmarcReports.value).toBe(true);
+    expect(outbound.body()).toMatchObject({ mode: "relay", dmarcReports: true });
+    outbound.setMode("local");
+    expect(outbound.body()).toMatchObject({ mode: "local", dmarcReports: true });
+    outbound.reset();
+    expect(outbound.dmarcReports.value).toBe(false);
+    expect(outbound.body()).toMatchObject({ mode: "local", dmarcReports: false });
   });
 
   it("tests a relay with its stored key, and shows the verdict only for the values tested", async () => {
     const outbound = usePostfixOutbound();
-    outbound.fill({ mode: "relay", relays: [STORED] });
+    outbound.fill({ mode: "relay", relays: [STORED], dmarcReports: false });
     const [relay] = outbound.relays.value;
     call.mockResolvedValue({ ok: false, error: "535 5.7.8 Authentication failed" });
     await outbound.test(relay!);

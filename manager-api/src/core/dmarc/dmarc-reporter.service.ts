@@ -10,6 +10,7 @@ import { DmarcPslService } from "./dmarc-psl.service";
 import { buildDmarcReport, publishedPolicyOf } from "./dmarc-report.builder";
 import { domainOf, ruaTargets } from "./dmarc-rua";
 import { dmarcReportsAddress } from "../common/reserved-mailboxes";
+import { PostfixSettingsService } from "../postfix/postfix-settings.service";
 import { DmarcSettingsService, serverDomain } from "./dmarc-settings.service";
 import type { DmarcAlignmentMode, DmarcEvaluationInput, DmarcPolicy, DmarcRuaTarget, DmarcVerdict } from "./dmarc.types";
 
@@ -78,7 +79,8 @@ export class DmarcReporterService {
     private readonly outgoing: Repository<DmarcOutgoingReport>,
     private readonly settings: DmarcSettingsService,
     private readonly mailer: DmarcMailerService,
-    private readonly psl: DmarcPslService
+    private readonly psl: DmarcPslService,
+    private readonly postfix: PostfixSettingsService
   ) {}
 
   async authorized(policyDomain: string, address: string): Promise<boolean> {
@@ -107,6 +109,12 @@ export class DmarcReporterService {
     if (!(await this.authorized(row.policyDomain, target.address))) {
       row.status = "skipped";
       row.reason = "not-authorized";
+      return;
+    }
+    // From a hosted domain, the report would leave through the relays and count against their quota.
+    if (!(await this.postfix.sendsDmarcReports())) {
+      row.status = "skipped";
+      row.reason = "relay-mode";
       return;
     }
 

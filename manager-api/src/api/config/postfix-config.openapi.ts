@@ -20,7 +20,7 @@ const relay = {
 
 const view = {
   settings,
-  outbound: { mode: "relay", relays: [{ id: "4f1c9a2b7d3e8a60", ...relay, hasSecret: true }] },
+  outbound: { mode: "relay", relays: [{ id: "4f1c9a2b7d3e8a60", ...relay, hasSecret: true }], dmarcReports: false },
   version: 2,
   hostname: "mail.example.com",
   domains: ["example.com", "example.org"],
@@ -70,10 +70,16 @@ export const UpdatePostfixConfigDocs = () =>
         "without spaces or colon, a `secret` (its key or password) and the `spf` mechanism its provider asks the domains to publish. " +
         "Send back the `id` of a stored relay without `secret` to keep its key; a relay that moves to another host or port needs its key " +
         "again. Only mail whose sender is a hosted domain goes through the relays; bounces and messages forwarded from an outside sender " +
-        "keep going out directly. Postfix revalidates the whole set, applies it all or nothing and reloads without dropping a connection. " +
+        "keep going out directly. `dmarcReports`, optional and kept when absent, says whether in relay mode the DMARC aggregate reports " +
+        "go out through the relays, each one counting against their quota; when false they are recorded as skipped. " +
+        "Postfix revalidates the whole set, applies it all or nothing and reloads without dropping a connection. " +
         "Recorded in the activity journal when something changed, the relays by their server only.",
     }),
-    ApiBody({ schema: { example: { ...settings, outbound: { mode: "relay", relays: [{ ...relay, secret: "relay-key" }] } } } }),
+    ApiBody({
+      schema: {
+        example: { ...settings, outbound: { mode: "relay", relays: [{ ...relay, secret: "relay-key" }], dmarcReports: false } },
+      },
+    }),
     ApiResponse({ status: 200, schema: { example: view } }),
     ApiResponse({
       status: 400,

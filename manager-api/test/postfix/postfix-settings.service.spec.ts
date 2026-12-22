@@ -97,7 +97,7 @@ describe("PostfixSettingsService, outbound delivery", () => {
 
   it("reads local delivery when nothing was ever stored, the 2.0 state", async () => {
     const view = await svc.get();
-    expect(view.outbound).toEqual({ mode: "local", relays: [] });
+    expect(view.outbound).toEqual({ mode: "local", relays: [], dmarcReports: false });
     expect(view.status.outboundMode).toBeNull();
   });
 
@@ -192,11 +192,32 @@ describe("PostfixSettingsService, outbound delivery", () => {
     expect(view.outbound).toMatchObject({ mode: "local", relays: [{ id, hasSecret: true }] });
   });
 
+  it("keeps the DMARC reports off the relays until asked, a choice kept when a client leaves it out and never handed to postfix", async () => {
+    expect(await svc.sendsDmarcReports()).toBe(true);
+    const first = await svc.update({ ...BASE, outbound: { mode: "relay", relays: [{ ...RELAY, secret: KEY }] } });
+    const id = first.view.outbound.relays[0]?.id;
+    expect(first.view.outbound.dmarcReports).toBe(false);
+    expect(await svc.sendsDmarcReports()).toBe(false);
+
+    const allowed = await svc.update({ ...BASE, outbound: { mode: "relay", relays: [{ ...RELAY, id }], dmarcReports: true } });
+    expect(allowed.changed).toEqual(["outbound"]);
+    expect(rows.get("postfix_outbound_dmarc_reports")?.value).toBe("true");
+    expect(written("settings.json")?.content).not.toHaveProperty("dmarcReports");
+    expect(await svc.sendsDmarcReports()).toBe(true);
+
+    const kept = await svc.update({ ...BASE, outbound: { mode: "relay", relays: [{ ...RELAY, id }] } });
+    expect(kept.changed).toEqual([]);
+    expect(kept.view.outbound.dmarcReports).toBe(true);
+
+    await svc.update({ ...BASE, outbound: { mode: "local", relays: [{ ...RELAY, id }], dmarcReports: false } });
+    expect(await svc.sendsDmarcReports()).toBe(true);
+  });
+
   it("reads a relay mode left without any relay, or an unknown mode, as local", async () => {
     rows.set("postfix_outbound_mode", setting("postfix_outbound_mode", "relay"));
-    expect((await svc.get()).outbound).toEqual({ mode: "local", relays: [] });
+    expect((await svc.get()).outbound).toEqual({ mode: "local", relays: [], dmarcReports: false });
     rows.set("postfix_outbound_mode", setting("postfix_outbound_mode", "smarthost"));
-    expect((await svc.get()).outbound).toEqual({ mode: "local", relays: [] });
+    expect((await svc.get()).outbound).toEqual({ mode: "local", relays: [], dmarcReports: false });
   });
 
   it("keeps the relays in the order given, and tells postfix that order", async () => {

@@ -8,6 +8,7 @@ import type { DmarcPslService } from "../../src/core/dmarc/dmarc-psl.service";
 import type { DmarcSettingsService } from "../../src/core/dmarc/dmarc-settings.service";
 import { DmarcReporterService, dayWindow, previousDay, toEvaluationInput } from "../../src/core/dmarc/dmarc-reporter.service";
 import type { DmarcSettingsView } from "../../src/core/dmarc/dmarc.types";
+import type { PostfixSettingsService } from "../../src/core/postfix/postfix-settings.service";
 import { entity, providerMock, repoMock } from "../helpers/mocks";
 
 const DAY = dayWindow("2026-09-20");
@@ -51,6 +52,7 @@ describe("DmarcReporterService", () => {
   let send: ReturnType<typeof vi.fn>;
   let organizationalDomain: ReturnType<typeof vi.fn>;
   let resolveTxt: MockInstance<typeof dns.resolveTxt>;
+  let sendsDmarcReports: ReturnType<typeof vi.fn>;
   let svc: DmarcReporterService;
 
   beforeEach(() => {
@@ -64,12 +66,14 @@ describe("DmarcReporterService", () => {
     send = vi.fn().mockResolvedValue(undefined);
     organizationalDomain = vi.fn(async (domain: string) => domain.split(".").slice(-2).join("."));
     resolveTxt = vi.spyOn(dns, "resolveTxt").mockRejectedValue(Object.assign(new Error("nx"), { code: "ENOTFOUND" }));
+    sendsDmarcReports = vi.fn().mockResolvedValue(true);
     svc = new DmarcReporterService(
       evaluations,
       outgoing,
       providerMock<DmarcSettingsService>({ get: vi.fn().mockResolvedValue(SETTINGS) }),
       providerMock<DmarcMailerService>({ send }),
-      providerMock<DmarcPslService>({ organizationalDomain })
+      providerMock<DmarcPslService>({ organizationalDomain }),
+      providerMock<PostfixSettingsService>({ sendsDmarcReports })
     );
   });
 
@@ -163,6 +167,33 @@ describe("DmarcReporterService", () => {
     await expect(svc.run(DAY)).resolves.toMatchObject({ skipped: 1 });
     expect(resolveTxt).toHaveBeenCalledWith("partner.example._report._dmarc.collector.test");
     expect(outgoing.save).toHaveBeenCalledWith(expect.objectContaining({ reason: "not-authorized" }));
+  });
+
+  it("in relay mode without the reports allowed through the relays, records them as skipped and sends nothing", async () => {
+    sendsDmarcReports.mockResolvedValue(false);
+    evaluations.find.mockResolvedValue([evaluation()]);
+    await expect(svc.run(DAY)).resolves.toMatchObject({ skipped: 1, sent: 0 });
+    expect(outgoing.save).toHaveBeenCalledWith(expect.objectContaining({ status: "skipped", reason: "relay-mode", attempts: 0 }));
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("sends a report skipped in relay mode again once the relays may carry it", async () => {
+    sendsDmarcReports.mockResolvedValue(true);
+    const row = entity<DmarcOutgoingReport>({
+      id: 12,
+      reportId: "partner.example:example.org:1",
+      reporterDomain: "example.org",
+      policyDomain: "partner.example",
+      recipient: "dmarc@partner.example",
+      periodBegin: DAY.begin,
+      periodEnd: DAY.end,
+      xml: "<feedback/>",
+      status: "skipped",
+      reason: "relay-mode",
+      attempts: 0,
+    });
+    await expect(svc.retry(row)).resolves.toMatchObject({ status: "sent", reason: null, attempts: 1 });
+    expect(send).toHaveBeenCalledOnce();
   });
 
   it("sends to another domain that publishes the authorization record", async () => {

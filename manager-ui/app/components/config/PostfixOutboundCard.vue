@@ -7,6 +7,7 @@ const {
   mode,
   relays,
   kept,
+  dmarcReports,
   testing,
   errors,
   spfMechanisms,
@@ -89,6 +90,24 @@ function onProvider(relay: RelayForm, value: string) {
 
       <template v-if="mode === 'relay'">
         <p class="text-sm text-muted">{{ t("config.postfix.outbound.orderHint") }}</p>
+
+        <div class="rounded-md border border-default p-3 space-y-2">
+          <USwitch
+            v-model="dmarcReports"
+            :label="t('config.postfix.outbound.dmarcReports.label')"
+            :description="t('config.postfix.outbound.dmarcReports.hint')"
+          />
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="link"
+            trailing-icon="i-lucide-arrow-right"
+            to="/admin/dmarc/settings"
+            class="px-0"
+          >
+            {{ t("config.postfix.outbound.dmarcReports.settings") }}
+          </UButton>
+        </div>
 
         <div
           v-for="(relay, index) in relays"

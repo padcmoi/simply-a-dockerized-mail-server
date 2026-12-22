@@ -134,6 +134,11 @@ export default {
       forget: "Oublier les relais",
       orderHint:
         "Les relais sont essayés dans l'ordre : le suivant ne sert que si le précédent ne répond pas. Un relais qui répond et refuse définitivement un mail ne passe pas la main : le mail revient à son expéditeur. Cinq relais au plus.",
+      dmarcReports: {
+        label: "Envoyer les rapports DMARC par les relais",
+        hint: "Ces rapports disent aux autres domaines ce que ce serveur a reçu d'eux. Ils partent d'un domaine hébergé, donc par les relais : chacun compte dans leur quota, un mail par domaine signalé et par jour. Désactivé, ils ne partent pas tant que le serveur envoie par relais, et la page des rapports envoyés les marque ignorés. Ce choix ne joue que si l'envoi est activé dans les réglages des rapports DMARC.",
+        settings: "Réglages des rapports DMARC",
+      },
       relayTitle: "Relais {n}",
       primary: "Principal",
       fallback: "Secours",

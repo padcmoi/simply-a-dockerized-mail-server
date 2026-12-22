@@ -116,6 +116,7 @@ export default {
   reason: {
     "too-large": "Larger than the limit the recipient set",
     "not-authorized": "Recipient in another domain that does not authorize these reports",
+    "relay-mode": "Relay mode: the reports may not go out through the relays (Postfix, Outbound mail)",
   },
   verdict: { pass: "Pass", fail: "Fail" },
   disposition: { none: "None", quarantine: "Quarantine", reject: "Reject" },
