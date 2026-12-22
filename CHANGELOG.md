@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - docs(manager): the configuration, deliverability, DNS and mail flow pages describe the relay mode: what goes through the relays, where their keys live, what is left to do after the switch and the SPF record it needs (22-12-2026)
 
+### Fixed
+
+- fix(postfix): when every container restarts at once, Postfix read the hosted domains before MariaDB answered, took the failed lookup for a domain that is not hosted and refused the saved settings, so it kept sending in local mode until the next save; a lookup that fails is now tried again every five seconds until MariaDB answers (22-12-2026)
+
 ## [2.0.1] - 2026-12-11
 
 ### Fixed

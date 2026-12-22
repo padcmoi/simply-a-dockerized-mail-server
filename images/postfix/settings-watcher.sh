@@ -27,6 +27,7 @@ RELAY_PARAMETERS=(
 )
 DEFAULTS='{"version":0,"bounceSenderLocal":"mailer-daemon","bounceSenderDomain":"","delayWarningHours":0,"maximalQueueLifetimeDays":3,"outboundMode":"local","relays":[]}'
 TAG="settings-watcher[postfix]"
+RETRY_FILE=/tmp/settings-watcher.retry
 
 log() { printf "%s %s\n" "$TAG" "$*"; }
 
@@ -60,8 +61,27 @@ write_status() {
 # A 2.0 settings file has no outbound keys: local.
 mode_of() { jq -r '.outboundMode // "local"' "$1"; }
 
+# Restarting every container at once starts Postfix before MariaDB answers:
+# a lookup that fails is not a domain that is missing.
+hosted() {
+	local domain="$1" found errors
+	errors=$(mktemp)
+	found=$(postmap -q "$domain" "$DOMAINS_MAP" 2>"$errors")
+	if [ "$found" = "1" ]; then
+		rm -f "$errors"
+		return 0
+	fi
+	if [ -s "$errors" ]; then
+		head -n 1 "$errors"
+		rm -f "$errors"
+		return 2
+	fi
+	rm -f "$errors"
+	return 1
+}
+
 validate() {
-	local file="$1" extra domain
+	local file="$1" extra domain lookup
 	if ! jq -e 'type == "object"' "$file" >/dev/null 2>&1; then
 		echo "the settings file is not a JSON object"
 		return 1
@@ -98,9 +118,19 @@ validate() {
 		return 1
 	fi
 	domain=$(jq -r '.bounceSenderDomain' "$file")
-	if [ -n "$domain" ] && [ "$(postmap -q "$domain" "$DOMAINS_MAP" 2>/dev/null)" != "1" ]; then
-		echo "$domain is not an active domain hosted on this server"
-		return 1
+	if [ -n "$domain" ]; then
+		lookup=$(hosted "$domain")
+		case $? in
+		0) ;;
+		2)
+			echo "the hosted domains could not be read yet, tried again in a few seconds: $lookup"
+			return 2
+			;;
+		*)
+			echo "$domain is not an active domain hosted on this server"
+			return 1
+			;;
+		esac
 	fi
 	if [ "$(mode_of "$file")" = "relay" ]; then
 		validate_credentials "$file" || return 1
@@ -212,7 +242,7 @@ configure_relay() {
 }
 
 apply() {
-	local running="$1" file version error output applied applied_at
+	local running="$1" file version error refused output applied applied_at
 	file="$SETTINGS_FILE"
 	if [ ! -f "$file" ]; then
 		file=$(mktemp)
@@ -226,9 +256,13 @@ apply() {
 	fi
 	[[ "${applied:-}" =~ ^[0-9]+$ ]] || applied=0
 
-	if ! error=$(validate "$file"); then
+	rm -f "$RETRY_FILE"
+	error=$(validate "$file")
+	refused=$?
+	if [ "$refused" -ne 0 ]; then
 		log "settings version $version refused: $error"
 		write_status "$version" "$applied" "${applied_at:-}" "$error"
+		[ "$refused" -eq 2 ] && : >"$RETRY_FILE"
 		[ "$file" = "$SETTINGS_FILE" ] || rm -f "$file"
 		return 1
 	fi
@@ -269,10 +303,12 @@ mkdir -p "$SETTINGS_DIR"
 last=$(checksum)
 log "watching $SETTINGS_FILE"
 while :; do
-	inotifywait -q -t 60 -e close_write,moved_to,delete "$SETTINGS_DIR" >/dev/null 2>&1
+	wait_s=60
+	[ -f "$RETRY_FILE" ] && wait_s=5
+	inotifywait -q -t "$wait_s" -e close_write,moved_to,delete "$SETTINGS_DIR" >/dev/null 2>&1
 	sleep 1
 	current=$(checksum)
-	if [ "$current" != "$last" ]; then
+	if [ "$current" != "$last" ] || [ -f "$RETRY_FILE" ]; then
 		apply yes
 		last="$current"
 	fi
