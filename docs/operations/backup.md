@@ -8,12 +8,12 @@ Everything lives in `scripts/` and runs as root. `backup.sh`, at the root of
 the project, is the one shortcut: it starts the install, and does not run a
 backup.
 
-| Script                      | Role                                                                      |
-| --------------------------- | ------------------------------------------------------------------------- |
-| `backup.sh` (project root)  | shortcut for `scripts/backup.install.sh`, nothing more                    |
-| `scripts/backup.install.sh` | sets the configuration and the cron entry, updates them or removes them   |
-| `scripts/backup.sh`         | one backup; this is what the cron entry starts every day                  |
-| `scripts/backup.apply.sh`   | does what the manager asks: a new configuration, an archive read off-site |
+| Script                      | Role                                                                     |
+| --------------------------- | ------------------------------------------------------------------------ |
+| `backup.sh` (project root)  | shortcut for `scripts/backup.install.sh`, nothing more                   |
+| `scripts/backup.install.sh` | sets the configuration and the cron entry, updates them or removes them  |
+| `scripts/backup.sh`         | one backup; this is what the cron entry starts every day                 |
+| `scripts/backup.apply.sh`   | does what the manager asks: install, configure, uninstall, read off-site |
 
 The configuration lives in `backup.conf`, at the root of the project and
 ignored by git: it is proper to each server. No key is added to `.env`.
@@ -24,6 +24,9 @@ sudo scripts/backup.sh   # a backup now, without waiting for the cron entry
 ```
 
 Installing the backup is optional and separate: `install.sh` does not do it.
+Once `./backup.sh` has run on a server, the manager can uninstall the backup
+and install it again, from its **Backups** page: the cron entry keeps the line
+that listens for it.
 
 Once a run has ended, the folder of the archives holds the archives and
 nothing else. The result and the log of the run go to the manager, which keeps
@@ -39,12 +42,16 @@ staging copy only exist while the run lasts, and the lock lives in `/run/lock`.
 entry. It checks neither the disk nor the tools, which every run does for
 itself.
 
-1. **What is there**: it refuses to run without root. With no cron entry yet,
-   it goes straight to the questions. With one already installed, it shows the
-   current configuration, the off-site destination set in the manager
-   included, and asks one question: leave it, update it or remove it, Enter
-   leaving it. Removing deletes the cron entry and `backup.conf`, and keeps the
-   archives: a later install starts again from the default values.
+1. **What is there**: it refuses to run without root. With no `backup.conf`
+   and no cron entry, it goes straight to the questions. With a cron entry
+   left by an uninstall from the manager, which only listens for it, it asks
+   whether to install the backup here or to remove that cron entry too, Enter
+   installing it. With the backup installed, it shows the current
+   configuration, the off-site destination set in the manager included, and
+   asks one question: leave it, update it or remove it, Enter leaving it.
+   Removing deletes the cron entry and `backup.conf`, and keeps the archives:
+   a later install starts again from the default values, and until then the
+   manager can neither configure nor install the backup.
 2. **Ask**, three questions and nothing else: the time of the backup, every day
    (02:30 by default); how many backups are kept at most, one per day, so 5
    days means 5 files (5 by default); the folder where the archives go,
@@ -56,7 +63,9 @@ itself.
    `/etc/cron.d/simply-mailserver-backup`, installed or replaced. It holds two
    lines: `scripts/backup.sh` every day at the chosen time, and
    `scripts/backup.apply.sh` every minute. The configuration is also published
-   for the manager to read.
+   for the manager to read, with `host.conf`, which tells it that this server
+   listens and in which time zone; `scripts/backup.apply.sh` rewrites that file
+   at each run.
 
 The time is the one of the server's clock, whatever its time zone: this is the
 clock cron follows. The manager shows it, and takes it, in the time of the
@@ -134,9 +143,9 @@ healthcheck to pass.
 
 ![Activity diagram of what the manager asks of the host](backup-manager.jpg)
 
-The diagram holds the three things the manager asks of the host, each from its
-own start: a change of configuration, an archive to download from the off-site
-server, and the list of the archives found there.
+The diagram holds the five things the manager asks of the host, each from its
+own start: a change of configuration, an install, an uninstall, an archive to
+download from the off-site server, and the list of the archives found there.
 
 The **Backups** page of the manager (System section) shows the schedule, the
 last backup, every run with its log, and every archive with where it is now:
@@ -146,12 +155,22 @@ The page, its configuration sub-page and every route behind them are **root
 only**. No permission opens them and none exists for them: an archive holds
 every mailbox and every secret of the server.
 
-- The manager never installs nor removes the backup. Until `./backup.sh` has run
-  on the server, the page says so and shows no configuration; the
-  archives already known stay listed and downloadable.
+- **Uninstall**, next to **Configure**, asks the server to stop the backups,
+  once confirmed: `scripts/backup.apply.sh` deletes `backup.conf` and the daily
+  line of the cron entry, and keeps the line that starts it every minute. The
+  archives stay where they are, and the runs already reported stay in the
+  database of the manager, which no longer shows them while the backup is not
+  installed; the archives already known stay listed and downloadable.
+- **Install** comes back on the page once the backup is not installed, as long
+  as the server listens: `host.conf` was rewritten less than five minutes ago.
+  It opens the form of the configuration, which asks the time, the number of
+  backups kept and the off-site destination; the archives go to `./backup` at
+  the root of the project, a folder that only `./backup.sh` on the server
+  changes. Until `./backup.sh` has run once on the server, nothing listens:
+  the page says so and the manager cannot install the backup.
 - The configuration sub-page changes the time, the number of backups kept, the
   off-site destination and the box "delete the archive from the server once it
-  is sent". The off-site destination is only set here, never at install.
+  is sent". The off-site destination is only set here, never by `./backup.sh`.
 - No script and no command can be entered: the off-site step is a fixed `rsync`
   over ssh, and these four values are checked by the manager, then again by
   `scripts/backup.apply.sh` on the host, which rewrites `backup.conf` and the
@@ -214,7 +233,9 @@ to the user ids of the containers, not to accounts of the host.
   key, its `known_hosts`, and its `~/.ssh/config` for a port other than 22. The
   manager does not manage them.
 - The cron entry starts `scripts/backup.apply.sh` every minute; it leaves at
-  once when the manager asked for nothing.
+  once when the manager asked for nothing. That line stays after an uninstall
+  from the manager, so that the manager can install the backup again; only
+  `./backup.sh` removes it.
 - The other server needs `rsync` installed too, to receive the archives and to
   give one back.
 - If the server does not come back up after the copy, no mail can be sent and

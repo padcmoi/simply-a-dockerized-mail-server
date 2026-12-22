@@ -15,6 +15,7 @@ const {
   serverZone,
   serverTime,
   configured,
+  installable,
   pending,
   timeError,
   keepDaysError,
@@ -44,12 +45,21 @@ await useAsyncData("backups-config", () => load(), { server: false });
 
     <USkeleton v-if="!loaded" class="h-64 w-full" />
 
-    <template v-else-if="configured && overview">
-      <BackupRequestStatus :pending="pending" :status="overview.lastRequest" />
+    <UAlert
+      v-else-if="!configured && !installable && !pending"
+      color="info"
+      variant="subtle"
+      icon="i-lucide-info"
+      :title="t('backups.notConfigured')"
+      :description="t('backups.notConfiguredHint')"
+    />
+
+    <template v-else-if="overview">
+      <BackupRequestStatus :pending="pending" :action="overview.pendingAction" :status="overview.lastRequest" />
 
       <UCard>
         <template #header>
-          <h2 class="font-semibold">{{ t("backups.config.title") }}</h2>
+          <h2 class="font-semibold">{{ t(configured ? "backups.config.title" : "backups.config.installTitle") }}</h2>
         </template>
 
         <div class="space-y-6">
@@ -91,13 +101,23 @@ await useAsyncData("backups-config", () => load(), { server: false });
             :description="t('backups.config.deleteLocalHint')"
           />
 
-          <UFormField :label="t('backups.config.dir')" name="dir" :description="t('backups.config.dirHint')">
-            <UInput :model-value="overview.config?.dir ?? ''" class="w-full" disabled />
+          <UFormField
+            :label="t('backups.config.dir')"
+            name="dir"
+            :description="t(configured ? 'backups.config.dirHint' : 'backups.config.installDirHint')"
+          >
+            <UInput :model-value="overview.config?.dir ?? './backup'" class="w-full" disabled />
           </UFormField>
 
           <div class="flex justify-end">
-            <UButton icon="i-lucide-check" color="primary" :loading="saving" :disabled="!valid" @click="save">
-              {{ t("backups.config.save") }}
+            <UButton
+              :icon="configured ? 'i-lucide-check' : 'i-lucide-power'"
+              color="primary"
+              :loading="saving"
+              :disabled="!valid"
+              @click="save"
+            >
+              {{ t(configured ? "backups.config.save" : "backups.config.install") }}
             </UButton>
           </div>
         </div>

@@ -7,7 +7,10 @@ export default {
   loadFailed: "L'état des sauvegardes est illisible",
   notConfigured: "La sauvegarde n'est pas installée sur le serveur",
   notConfiguredHint:
-    "Elle s'installe sur le serveur lui-même, en root, avec ./backup.sh, à la racine du projet. Le manager ne peut ni l'installer ni la retirer.",
+    "Elle s'installe une première fois sur le serveur lui-même, en root, avec ./backup.sh, à la racine du projet. Ensuite, elle s'installe, se configure et se désinstalle d'ici.",
+  installableHint:
+    "Le serveur attend les demandes du manager : elle s'installe d'ici, en choisissant l'heure, le nombre de sauvegardes gardées et, si besoin, une destination hors du serveur.",
+  install: "Installer",
   result: {
     success: "Réussie",
     partial: "Partielle",
@@ -17,6 +20,7 @@ export default {
     scheduleTitle: "Planification",
     timeOnServer: "votre heure ({zone}) · {serverTime} sur le serveur ({serverZone})",
     configure: "Configurer",
+    uninstall: "Désinstaller",
     time: "Chaque jour à",
     keepDays: "Sauvegardes gardées",
     keepDaysValue: "{count} au plus, une par jour",
@@ -33,12 +37,35 @@ export default {
     duration: "Durée totale",
   },
   request: {
-    pending: "Modification en attente",
-    pendingHint:
-      "Le serveur n'a pas encore appliqué la configuration demandée. Il la vérifie et l'applique en moins d'une minute.",
-    applied: "Configuration appliquée",
     appliedAt: "Appliquée par le serveur le {date}.",
-    error: "Modification refusée par le serveur",
+    configure: {
+      pending: "Modification en attente",
+      pendingHint:
+        "Le serveur n'a pas encore appliqué la configuration demandée. Il la vérifie et l'applique en moins d'une minute.",
+      applied: "Configuration appliquée",
+      error: "Modification refusée par le serveur",
+    },
+    install: {
+      pending: "Installation en attente",
+      pendingHint:
+        "Le serveur n'a pas encore installé la sauvegarde. Il vérifie les réglages, écrit sa configuration et sa tâche planifiée en moins d'une minute.",
+      applied: "Sauvegarde installée",
+      error: "Installation refusée par le serveur",
+    },
+    uninstall: {
+      pending: "Désinstallation en attente",
+      pendingHint:
+        "Le serveur n'a pas encore désinstallé la sauvegarde. Il retire sa configuration et sa tâche quotidienne en moins d'une minute.",
+      applied: "Sauvegarde désinstallée",
+      error: "Désinstallation refusée par le serveur",
+    },
+  },
+  uninstall: {
+    confirmTitle: "Désinstaller la sauvegarde ?",
+    confirmHint:
+      "Plus aucune sauvegarde ne tournera sur ce serveur. Les archives déjà faites restent là où elles sont, et la sauvegarde se réinstalle d'ici quand vous voulez.",
+    requested: "Désinstallation demandée au serveur",
+    failed: "Échec de la désinstallation",
   },
   runs: {
     title: "Exécutions",
@@ -104,6 +131,12 @@ export default {
     deleteLocalHint: "Décochée, l'archive reste aussi sur le serveur jusqu'à ce que le roulement la supprime.",
     dir: "Dossier des archives",
     dirHint: "Choisi à l'installation sur le serveur. Il ne se change pas d'ici.",
+    installTitle: "Installation de la sauvegarde",
+    installDirHint:
+      "Installée d'ici, les archives vont dans ./backup, à la racine du projet. Ce dossier se change sur le serveur, avec ./backup.sh.",
+    install: "Installer",
+    installRequested: "Installation demandée au serveur",
+    installFailed: "Échec de l'installation",
     save: "Enregistrer",
     requested: "Modification demandée au serveur",
     saveFailed: "Échec de l'enregistrement",

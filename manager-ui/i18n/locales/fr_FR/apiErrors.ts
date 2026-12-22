@@ -66,6 +66,9 @@ export default {
   },
   backup: {
     notConfigured: "La sauvegarde n'est pas installée sur le serveur",
+    alreadyInstalled: "La sauvegarde est déjà installée sur le serveur",
+    notListening:
+      "Le serveur n'attend pas les demandes du manager : lancer une fois ./backup.sh sur le serveur, en root, à la racine du projet",
     fileUnavailable: "Cette archive n'est plus sur le serveur",
     retrievalBusy: "Une archive est déjà en cours de téléchargement depuis le serveur distant",
   },

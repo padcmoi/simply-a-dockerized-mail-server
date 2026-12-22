@@ -6,8 +6,11 @@ const { set: setBreadcrumb } = useBreadcrumb();
 
 setBreadcrumb([{ label: t("nav.backups") }]);
 
-const { overview, files, loaded, failed, downloading, retrieving, load, download, retrieve } = useBackups();
+const { overview, files, loaded, failed, downloading, retrieving, uninstalling, load, download, retrieve, uninstall } =
+  useBackups();
 await useAsyncData("backups-overview", () => load(), { server: false });
+
+const confirmUninstall = ref(false);
 
 watch(useDataRefresh().tick, load);
 </script>
@@ -34,18 +37,36 @@ watch(useDataRefresh().tick, load);
     </template>
 
     <template v-else>
-      <UAlert
-        v-if="!overview.configured"
-        color="info"
-        variant="subtle"
-        icon="i-lucide-info"
-        :title="t('backups.notConfigured')"
-        :description="t('backups.notConfiguredHint')"
-      />
+      <template v-if="!overview.configured">
+        <BackupRequestStatus
+          v-if="overview.pending || overview.lastRequest?.action !== 'configure'"
+          :pending="overview.pending"
+          :action="overview.pendingAction"
+          :status="overview.lastRequest"
+        />
+        <UAlert
+          v-if="!overview.pending"
+          color="info"
+          variant="subtle"
+          icon="i-lucide-info"
+          :title="t('backups.notConfigured')"
+          :description="t(overview.listening ? 'backups.installableHint' : 'backups.notConfiguredHint')"
+          :actions="
+            overview.listening
+              ? [{ label: t('backups.install'), icon: 'i-lucide-power', color: 'primary', to: '/admin/backups/config' }]
+              : []
+          "
+        />
+      </template>
 
       <template v-else>
-        <BackupRequestStatus v-if="overview.pending" :pending="overview.pending" :status="overview.lastRequest" />
-        <BackupSummary :overview="overview" />
+        <BackupRequestStatus
+          v-if="overview.pending"
+          :pending="overview.pending"
+          :action="overview.pendingAction"
+          :status="overview.lastRequest"
+        />
+        <BackupSummary :overview="overview" :uninstalling="uninstalling" @uninstall="confirmUninstall = true" />
 
         <UCard>
           <template #header>
@@ -70,5 +91,13 @@ watch(useDataRefresh().tick, load);
         />
       </UCard>
     </template>
+
+    <ConfirmModal
+      v-model:open="confirmUninstall"
+      type="warning"
+      :title="t('backups.uninstall.confirmTitle')"
+      :description="t('backups.uninstall.confirmHint')"
+      @confirm="uninstall"
+    />
   </div>
 </template>

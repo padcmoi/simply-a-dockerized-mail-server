@@ -19,7 +19,9 @@ export function useBackupConfig() {
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const configured = computed(() => overview.value?.configured === true);
-  const serverZone = computed(() => overview.value?.config?.timezone || "UTC");
+  // Not installed, and the server listens: the same form installs the backup.
+  const installable = computed(() => !configured.value && overview.value?.listening === true);
+  const serverZone = computed(() => overview.value?.config?.timezone || overview.value?.timezone || "UTC");
   const serverTime = computed(() => convertZoneTime(form.time, zone, serverZone.value));
   const pending = computed(() => overview.value?.pending === true);
   const timeError = computed(() => (TIME.test(form.time) ? undefined : t("backups.config.timeInvalid")));
@@ -42,7 +44,9 @@ export function useBackupConfig() {
       form.offsiteDeleteLocal !== current.offsiteDeleteLocal
     );
   });
-  const valid = computed(() => !timeError.value && !keepDaysError.value && !offsiteError.value && dirty.value && !pending.value);
+  const valid = computed(
+    () => !timeError.value && !keepDaysError.value && !offsiteError.value && (dirty.value || installable.value) && !pending.value
+  );
 
   function fill(state: BackupOverview) {
     overview.value = state;
@@ -85,10 +89,11 @@ export function useBackupConfig() {
 
   async function save() {
     if (!valid.value) return;
+    const installing = installable.value;
     saving.value = true;
     try {
       const state = await call<BackupOverview>("/backups/config", {
-        method: "PUT",
+        method: installing ? "POST" : "PUT",
         body: {
           time: serverTime.value,
           keepDays: form.keepDays,
@@ -97,10 +102,18 @@ export function useBackupConfig() {
         },
       });
       overview.value = { ...(overview.value as BackupOverview), ...state };
-      toast.add({ title: t("backups.config.requested"), color: "success", icon: "i-lucide-check" });
+      toast.add({
+        title: t(installing ? "backups.config.installRequested" : "backups.config.requested"),
+        color: "success",
+        icon: "i-lucide-check",
+      });
       poll();
     } catch (err) {
-      toast.add({ title: t("backups.config.saveFailed"), description: apiErrorMessage(err), color: "error" });
+      toast.add({
+        title: t(installing ? "backups.config.installFailed" : "backups.config.saveFailed"),
+        description: apiErrorMessage(err),
+        color: "error",
+      });
     } finally {
       saving.value = false;
     }
@@ -117,6 +130,7 @@ export function useBackupConfig() {
     serverZone,
     serverTime,
     configured,
+    installable,
     pending,
     timeError,
     keepDaysError,

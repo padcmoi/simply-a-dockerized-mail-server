@@ -1,4 +1,16 @@
-import { Body, Controller, Get, NotFoundException, Param, ParseIntPipe, Post, Put, Query, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  NotFoundException,
+  Param,
+  ParseIntPipe,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
 import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { RootGuard } from "../../core/auth/root.guard";
 import { BackupConfigService } from "../../core/backups/backup-config.service";
@@ -15,7 +27,9 @@ import {
   BackupRunLogDocs,
   BackupRunsDocs,
   BackupsApi,
+  InstallBackupDocs,
   RetrieveBackupFileDocs,
+  UninstallBackupDocs,
   UpdateBackupConfigDocs,
 } from "./backups.openapi";
 
@@ -82,6 +96,25 @@ export class BackupsController {
       entity: { type: "backup-file", id: name, label: name },
       details: { from },
     });
+    return state;
+  }
+
+  @Post("config")
+  @InstallBackupDocs()
+  async install(@Body(new ZodValidationPipe(backupConfigSchema)) body: BackupConfigDto) {
+    const state = await this.config.install(body);
+    await this.activity.record({
+      action: "backup.install-requested",
+      details: { time: body.time, keepDays: body.keepDays, offsite: body.offsite, offsiteDeleteLocal: body.offsiteDeleteLocal },
+    });
+    return state;
+  }
+
+  @Delete("config")
+  @UninstallBackupDocs()
+  async uninstall() {
+    const state = await this.config.uninstall();
+    await this.activity.record({ action: "backup.uninstall-requested" });
     return state;
   }
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-const props = defineProps<{ overview: BackupOverview }>();
+const emit = defineEmits<{ uninstall: [] }>();
+const props = defineProps<{ overview: BackupOverview; uninstalling: boolean }>();
 
 const { t } = useI18n();
 const { formatDateTime, timeAgo } = useDateTime();
@@ -20,9 +21,22 @@ const run = computed(() => props.overview.lastRun);
       <template #header>
         <div class="flex items-center justify-between gap-3">
           <h2 class="font-semibold">{{ t("backups.summary.scheduleTitle") }}</h2>
-          <UButton icon="i-lucide-sliders-horizontal" color="neutral" variant="outline" size="xs" to="/admin/backups/config">
-            {{ t("backups.summary.configure") }}
-          </UButton>
+          <div class="flex flex-wrap justify-end gap-2">
+            <UButton icon="i-lucide-sliders-horizontal" color="neutral" variant="outline" size="xs" to="/admin/backups/config">
+              {{ t("backups.summary.configure") }}
+            </UButton>
+            <UButton
+              icon="i-lucide-power-off"
+              color="error"
+              variant="outline"
+              size="xs"
+              :loading="uninstalling"
+              :disabled="overview.pending"
+              @click="emit('uninstall')"
+            >
+              {{ t("backups.summary.uninstall") }}
+            </UButton>
+          </div>
         </div>
       </template>
       <dl class="space-y-3 text-sm">

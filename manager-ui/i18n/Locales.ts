@@ -68,6 +68,8 @@ export interface Locales {
     };
     backup: {
       notConfigured: string;
+      alreadyInstalled: string;
+      notListening: string;
       fileUnavailable: string;
       retrievalBusy: string;
     };
@@ -2475,6 +2477,8 @@ export interface Locales {
     loadFailed: string;
     notConfigured: string;
     notConfiguredHint: string;
+    installableHint: string;
+    install: string;
     result: {
       success: string;
       partial: string;
@@ -2484,6 +2488,7 @@ export interface Locales {
       scheduleTitle: string;
       timeOnServer: string;
       configure: string;
+      uninstall: string;
       time: string;
       keepDays: string;
       keepDaysValue: string;
@@ -2500,11 +2505,16 @@ export interface Locales {
       duration: string;
     };
     request: {
-      pending: string;
-      pendingHint: string;
-      applied: string;
       appliedAt: string;
-      error: string;
+      configure: { pending: string; pendingHint: string; applied: string; error: string };
+      install: { pending: string; pendingHint: string; applied: string; error: string };
+      uninstall: { pending: string; pendingHint: string; applied: string; error: string };
+    };
+    uninstall: {
+      confirmTitle: string;
+      confirmHint: string;
+      requested: string;
+      failed: string;
     };
     runs: {
       title: string;
@@ -2564,6 +2574,11 @@ export interface Locales {
       deleteLocalHint: string;
       dir: string;
       dirHint: string;
+      installTitle: string;
+      installDirHint: string;
+      install: string;
+      installRequested: string;
+      installFailed: string;
       save: string;
       requested: string;
       saveFailed: string;

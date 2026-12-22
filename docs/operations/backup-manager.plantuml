@@ -1,5 +1,5 @@
 @startuml backup-manager
-title What the manager asks of the host: a new configuration, an archive to read off-site, the archives found off-site
+title What the manager asks of the host: a new configuration, an install, an uninstall, an archive to read off-site, the archives found off-site
 
 skinparam dpi 110
 skinparam shadowing false
@@ -25,8 +25,8 @@ else (yes)
 endif
 if (Backup installed on the server?\n(configuration published)) then (no)
   :Nothing to configure:
-  the manager never installs
-  nor removes the backup;
+  the page offers to install
+  the backup, see below;
   stop
 else (yes)
 endif
@@ -74,6 +74,106 @@ status.conf = applied;
 |#FAFAFA|4. Manager|
 :The page shows "applied"
 or the reason of the refusal;
+stop
+
+|#FAFAFA|1. Manager, root only\nBackups|
+start
+:**Backups**, the backup is not installed
+**Install** opens the form of Configure:
+time, backups kept, off-site destination,
+box "delete here once sent";
+note right
+  The archives go to ./backup
+  at the root of the project:
+  ./backup.sh on the server
+  changes that folder
+end note
+
+|#FFF3E0|2. manager-api|
+if (Values valid?) then (no)
+  #FFD9D9:400, nothing written;
+  stop
+else (yes)
+endif
+if (Backup already installed?) then (yes)
+  #FFD9D9:409 backup.alreadyInstalled
+  nothing written;
+  stop
+else (no)
+endif
+if (The server listens?\n(host.conf rewritten less\nthan five minutes ago)) then (no)
+  #FFD9D9:409 backup.notListening
+  nothing written: ./backup.sh
+  must run once on the server;
+  stop
+else (yes)
+endif
+#FFE2B8:Write **request.conf**, ACTION=install,
+in the folder shared with the host
+Record the install in the activity journal;
+:Answer "pending";
+
+|#F1F8F1|3. Host\nbackup.apply.sh, every minute|
+:Rewrite **host.conf**:
+this server listens, its clock;
+if (Backup not installed yet, every value\nvalid **again**, ./backup usable?) then (no)
+  #FFD9D9:Change nothing
+  status.conf = error + reason;
+  stop
+else (yes)
+endif
+#D9F2D9:Write **backup.conf**
+archives in ./backup;
+#D9F2D9:Add the **daily line**
+to the cron entry;
+#D9F2D9:Publish the configuration
+status.conf = applied, install;
+
+|#FAFAFA|4. Manager|
+:The page shows the schedule,
+the last backup and the runs;
+stop
+
+|#FAFAFA|1. Manager, root only\nBackups|
+start
+:**Backups > Uninstall**
+confirmed in the window;
+
+|#FFF3E0|2. manager-api|
+if (Backup installed on the server?\n(configuration published)) then (no)
+  #FFD9D9:409 backup.notConfigured
+  nothing written;
+  stop
+else (yes)
+endif
+#FFE2B8:Write **request.conf**, ACTION=uninstall,
+in the folder shared with the host
+Record the uninstall in the activity journal;
+:Answer "pending";
+
+|#F1F8F1|3. Host\nbackup.apply.sh, every minute|
+if (backup.conf there?) then (no)
+  #FFD9D9:Change nothing
+  status.conf = error + reason;
+  stop
+else (yes)
+endif
+#D9F2D9:Rewrite the **cron entry** without
+its daily line: only the line that
+starts backup.apply.sh every minute;
+#D9F2D9:Delete **backup.conf**
+Unpublish the configuration
+status.conf = applied, uninstall;
+note right
+  The archives are kept, the runs
+  stay in the database of the manager
+  The manager can install the
+  backup again from here
+end note
+
+|#FAFAFA|4. Manager|
+:The page says the backup is not
+installed and offers to install it;
 stop
 
 |#FAFAFA|1. Manager, root only\nBackups|

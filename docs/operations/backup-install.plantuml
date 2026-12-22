@@ -22,7 +22,20 @@ if (Run as root?) then (no)
   stop
 else (yes)
 endif
-if (Cron entry already\ninstalled?) then (no)
+if (Backup already installed?\n(backup.conf there)) then (no)
+  if (Cron entry there, only\nlistening for the manager?\n(uninstalled from the manager)) then (no)
+  else (yes)
+    switch (Install it here, or remove\nthat cron entry too?\n(Enter = install it))
+    case (remove it)
+      #FFD9D9:Delete the cron entry
+      Keep the archives
+      The manager can no longer
+      install the backup;
+      stop
+    case (install it)
+      :Go on to the questions;
+    endswitch
+  endif
 else (yes)
   :Show the current configuration
   time, backups kept, archives folder,
@@ -36,7 +49,8 @@ else (yes)
     #FFD9D9:Delete the cron entry
     and **backup.conf**
     Keep the archives
-    The manager shows nothing anymore;
+    The manager can neither configure
+    nor install the backup anymore;
     stop
   case (update it)
     :Go on to the questions;
@@ -75,7 +89,8 @@ copy is kept as it is;
 every day at HH:MM : scripts/backup.sh
 every minute : scripts/backup.apply.sh;
 #D9F2D9:Publish the configuration
-for the manager to read;
+for the manager to read, and that
+this server listens for it (host.conf);
 :Show what was written
 and say that the off-site copy
 is set from the manager;

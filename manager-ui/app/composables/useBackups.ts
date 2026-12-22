@@ -2,6 +2,8 @@ const RETRIEVAL_POLL_MS = 3000;
 const RETRIEVAL_POLL_ROUNDS = 400;
 const LISTING_POLL_MS = 5000;
 const LISTING_POLL_ROUNDS = 24;
+const REQUEST_POLL_MS = 5000;
+const REQUEST_POLL_ROUNDS = 30;
 
 export function useBackups() {
   const { t } = useI18n();
@@ -15,7 +17,10 @@ export function useBackups() {
   const failed = ref(false);
   const downloading = ref<string | null>(null);
   const retrieving = ref<string | null>(null);
+  const uninstalling = ref(false);
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let requestTimer: ReturnType<typeof setTimeout> | null = null;
+  let requestRounds = 0;
   let listingTimer: ReturnType<typeof setTimeout> | null = null;
   let listingRounds = 0;
 
@@ -32,6 +37,19 @@ export function useBackups() {
     }, LISTING_POLL_MS);
   }
 
+  function watchRequest(pending: boolean) {
+    if (!pending) {
+      requestRounds = 0;
+      return;
+    }
+    if (requestTimer !== null || requestRounds >= REQUEST_POLL_ROUNDS) return;
+    requestRounds += 1;
+    requestTimer = setTimeout(() => {
+      requestTimer = null;
+      void load();
+    }, REQUEST_POLL_MS);
+  }
+
   async function load() {
     try {
       const [state, list] = await Promise.all([call<BackupOverview>("/backups"), call<BackupFile[]>("/backups/files")]);
@@ -39,6 +57,7 @@ export function useBackups() {
       files.value = list;
       failed.value = false;
       watchListing(list.some((file) => file.offsiteChecking));
+      watchRequest(state.pending);
       const pending = state.retrieval?.pending;
       if (pending && timer === null) {
         retrieving.value = pending.name;
@@ -102,11 +121,27 @@ export function useBackups() {
     }
   }
 
+  async function uninstall() {
+    uninstalling.value = true;
+    try {
+      const state = await call<BackupOverview>("/backups/config", { method: "DELETE" });
+      overview.value = { ...(overview.value ?? state), ...state };
+      toast.add({ title: t("backups.uninstall.requested"), color: "success", icon: "i-lucide-check" });
+      watchRequest(state.pending);
+    } catch (err) {
+      toast.add({ title: t("backups.uninstall.failed"), description: apiErrorMessage(err), color: "error", duration: 0 });
+    } finally {
+      uninstalling.value = false;
+    }
+  }
+
   onBeforeUnmount(() => {
     stopWaiting();
     if (listingTimer) clearTimeout(listingTimer);
     listingTimer = null;
+    if (requestTimer) clearTimeout(requestTimer);
+    requestTimer = null;
   });
 
-  return { overview, files, loaded, failed, downloading, retrieving, load, download, retrieve };
+  return { overview, files, loaded, failed, downloading, retrieving, uninstalling, load, download, retrieve, uninstall };
 }

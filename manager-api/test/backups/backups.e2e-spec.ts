@@ -35,7 +35,7 @@ describe("BackupsController (e2e: root only + behavior)", () => {
     openDownload: vi.fn(),
     retrievalSource: vi.fn(),
   };
-  const configSvc = { state: vi.fn(), request: vi.fn() };
+  const configSvc = { state: vi.fn(), request: vi.fn(), install: vi.fn(), uninstall: vi.fn() };
   const retrievalSvc = { state: vi.fn(), request: vi.fn() };
   const offsiteSvc = { state: vi.fn() };
   const listed = { pending: false, target: "bob@backup.example.com:/srv/mail", listed: true, checkedAt: "2026-10-02T22:31:00Z" };
@@ -72,6 +72,8 @@ describe("BackupsController (e2e: root only + behavior)", () => {
     retrievalSvc.request.mockReset().mockResolvedValue(asked);
     configSvc.state.mockReset().mockResolvedValue(state);
     configSvc.request.mockReset().mockResolvedValue({ ...state, pending: true });
+    configSvc.install.mockReset().mockResolvedValue({ ...state, configured: false, config: null, pending: true });
+    configSvc.uninstall.mockReset().mockResolvedValue({ ...state, pending: true });
     activity.record.mockReset().mockResolvedValue(undefined);
   });
 
@@ -93,6 +95,8 @@ describe("BackupsController (e2e: root only + behavior)", () => {
     { name: "POST download-link", ok: 201, send: (a) => attach(api().post(`${base}/files/${ARCHIVE}/download-link`), a) },
     { name: "POST retrieve", ok: 201, send: (a) => attach(api().post(`${base}/files/${ARCHIVE}/retrieve`), a) },
     { name: "PUT /backups/config", ok: 200, send: (a) => attach(api().put(`${base}/config`).send(config), a) },
+    { name: "POST /backups/config", ok: 201, send: (a) => attach(api().post(`${base}/config`).send(config), a) },
+    { name: "DELETE /backups/config", ok: 200, send: (a) => attach(api().delete(`${base}/config`), a) },
   ];
 
   describe("root only: the page and everything under it", () => {
@@ -109,6 +113,8 @@ describe("BackupsController (e2e: root only + behavior)", () => {
         for (const fn of Object.values(backups)) expect(fn).not.toHaveBeenCalled();
         expect(configSvc.state).not.toHaveBeenCalled();
         expect(configSvc.request).not.toHaveBeenCalled();
+        expect(configSvc.install).not.toHaveBeenCalled();
+        expect(configSvc.uninstall).not.toHaveBeenCalled();
       });
       it(`${r.ok} for root -- ${r.name}`, async () => {
         await r.send(root()).expect(r.ok);
@@ -191,6 +197,54 @@ describe("BackupsController (e2e: root only + behavior)", () => {
     it("PUT config 409 when the backup is not installed on the server, nothing journaled", async () => {
       configSvc.request.mockRejectedValue(new ApiError(HttpStatus.CONFLICT, "backup.notConfigured", "not installed"));
       const res = await api().put(`${base}/config`).set("Authorization", root()).send(config).expect(409);
+      expect(res.body.code).toBe("backup.notConfigured");
+      expect(activity.record).not.toHaveBeenCalled();
+    });
+
+    it("POST config asks the server to install the backup and journals it", async () => {
+      const res = await api().post(`${base}/config`).set("Authorization", root()).send(config).expect(201);
+      expect(configSvc.install).toHaveBeenCalledWith(config);
+      expect(res.body.pending).toBe(true);
+      expect(activity.record).toHaveBeenCalledWith({ action: "backup.install-requested", details: config });
+    });
+
+    it("POST config 400 for an invalid time, nothing asked", async () => {
+      await api()
+        .post(`${base}/config`)
+        .set("Authorization", root())
+        .send({ ...config, time: "24:00" })
+        .expect(400);
+      expect(configSvc.install).not.toHaveBeenCalled();
+    });
+
+    it("POST config never forwards a folder of the archives", async () => {
+      await api()
+        .post(`${base}/config`)
+        .set("Authorization", root())
+        .send({ ...config, dir: "/etc" })
+        .expect(201);
+      expect(configSvc.install).toHaveBeenCalledWith(config);
+    });
+
+    for (const code of ["backup.alreadyInstalled", "backup.notListening"] as const) {
+      it(`POST config 409 ${code}, nothing journaled`, async () => {
+        configSvc.install.mockRejectedValue(new ApiError(HttpStatus.CONFLICT, code, "refused"));
+        const res = await api().post(`${base}/config`).set("Authorization", root()).send(config).expect(409);
+        expect(res.body.code).toBe(code);
+        expect(activity.record).not.toHaveBeenCalled();
+      });
+    }
+
+    it("DELETE config asks the server to uninstall the backup and journals it", async () => {
+      const res = await api().delete(`${base}/config`).set("Authorization", root()).expect(200);
+      expect(configSvc.uninstall).toHaveBeenCalledWith();
+      expect(res.body.pending).toBe(true);
+      expect(activity.record).toHaveBeenCalledWith({ action: "backup.uninstall-requested" });
+    });
+
+    it("DELETE config 409 when the backup is not installed, nothing journaled", async () => {
+      configSvc.uninstall.mockRejectedValue(new ApiError(HttpStatus.CONFLICT, "backup.notConfigured", "not installed"));
+      const res = await api().delete(`${base}/config`).set("Authorization", root()).expect(409);
       expect(res.body.code).toBe("backup.notConfigured");
       expect(activity.record).not.toHaveBeenCalled();
     });

@@ -7,7 +7,10 @@ export default {
   loadFailed: "The state of the backups cannot be read",
   notConfigured: "The backup is not installed on the server",
   notConfiguredHint:
-    "It is installed on the server itself, as root, with ./backup.sh, at the root of the project. The manager can neither install nor remove it.",
+    "It is installed a first time on the server itself, as root, with ./backup.sh, at the root of the project. After that, it is installed, configured and uninstalled from here.",
+  installableHint:
+    "The server listens for the manager: the backup is installed from here, choosing the time, the number of backups kept and, if needed, a destination off the server.",
+  install: "Install",
   result: {
     success: "Success",
     partial: "Partial",
@@ -17,6 +20,7 @@ export default {
     scheduleTitle: "Schedule",
     timeOnServer: "your time ({zone}) · {serverTime} on the server ({serverZone})",
     configure: "Configure",
+    uninstall: "Uninstall",
     time: "Every day at",
     keepDays: "Backups kept",
     keepDaysValue: "{count} at most, one per day",
@@ -33,11 +37,33 @@ export default {
     duration: "Total duration",
   },
   request: {
-    pending: "Change pending",
-    pendingHint: "The server has not applied the requested configuration yet. It checks it and applies it within a minute.",
-    applied: "Configuration applied",
     appliedAt: "Applied by the server on {date}.",
-    error: "Change refused by the server",
+    configure: {
+      pending: "Change pending",
+      pendingHint: "The server has not applied the requested configuration yet. It checks it and applies it within a minute.",
+      applied: "Configuration applied",
+      error: "Change refused by the server",
+    },
+    install: {
+      pending: "Install pending",
+      pendingHint:
+        "The server has not installed the backup yet. It checks the settings, writes its configuration and its scheduled task within a minute.",
+      applied: "Backup installed",
+      error: "Install refused by the server",
+    },
+    uninstall: {
+      pending: "Uninstall pending",
+      pendingHint: "The server has not uninstalled the backup yet. It removes its configuration and its daily task within a minute.",
+      applied: "Backup uninstalled",
+      error: "Uninstall refused by the server",
+    },
+  },
+  uninstall: {
+    confirmTitle: "Uninstall the backup?",
+    confirmHint:
+      "No backup will run on this server anymore. The archives already made stay where they are, and the backup can be installed again from here at any time.",
+    requested: "Uninstall sent to the server",
+    failed: "Failed to uninstall",
   },
   runs: {
     title: "Runs",
@@ -103,6 +129,12 @@ export default {
     deleteLocalHint: "Unticked, the archive also stays on the server until the rotation deletes it.",
     dir: "Archives folder",
     dirHint: "Chosen at install on the server. It cannot be changed from here.",
+    installTitle: "Backup install",
+    installDirHint:
+      "Installed from here, the archives go to ./backup, at the root of the project. That folder is changed on the server, with ./backup.sh.",
+    install: "Install",
+    installRequested: "Install sent to the server",
+    installFailed: "Failed to install",
     save: "Save",
     requested: "Change sent to the server",
     saveFailed: "Failed to save",

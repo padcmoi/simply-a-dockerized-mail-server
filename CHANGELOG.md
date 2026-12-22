@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - feat(spf): in relay mode the SPF record proposed for a domain adds each relay's mechanism, and the domain page tells relay by relay whether the published record holds it (22-12-2026)
 - feat(deliverability): in relay mode the deliverability report counts the checks of the server's own sending address as passed, since that address no longer sends the domain's mail, adds for each relay a check of its SPF mechanism and of its account, and says when the mode or the relays changed since it was produced (22-12-2026)
 - feat(dmarc): in relay mode the Outbound mail tab of the Postfix page asks, under the order of the relays, whether the DMARC aggregate reports go out through the relays, where each one counts against their quota; off by default, a report is then recorded as skipped for relay mode, which the sent reports page can send again once allowed, and the API takes the choice as `outbound.dmarcReports` (22-12-2026)
+- feat(backup): the Backups page installs, configures and uninstalls the backup: Uninstall, next to Configure, has the server delete backup.conf and the daily line of its cron entry while keeping the archives and the line that listens for the manager, and Install, on a server that listens, opens the configuration form and puts the archives in ./backup; ./backup.sh is only needed once per server (22-12-2026)
 
 ### Changed
 

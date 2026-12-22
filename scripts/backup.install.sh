@@ -4,6 +4,11 @@
 # and backup.conf, never the archives. The backup itself is scripts/backup.sh,
 # which the cron entry starts every day.
 #
+# Once it has run, the manager can also install, change and remove the backup:
+# removed from the manager, the cron entry keeps the line that listens for it.
+# Removed from here, nothing is left and the manager can do nothing until this
+# script runs again.
+#
 # It asks the least: the time, the number of backups kept and the folder of the
 # archives. Sending the archives to another server is not asked here: it is set
 # from the manager, and scripts/backup.apply.sh applies it. An update made here
@@ -50,7 +55,7 @@ check_keep_days() {
 }
 
 check_dir() {
-	local typed="$1" dir volumes
+	local typed="$1" reason
 	case "$typed" in
 	/*) typed="${typed%/}" ;;
 	*)
@@ -58,14 +63,8 @@ check_dir() {
 		typed="./${typed%/}"
 		;;
 	esac
-	dir=$(resolve_dir "$typed")
-	volumes=$(volumes_dir || true)
-	if [ -n "$volumes" ] && [[ "$dir/" == "$volumes/"* ]]; then
-		echo "  the archives cannot live inside the volumes folder they back up" >&2
-		return 1
-	fi
-	mkdir -p "$dir" 2>/dev/null && chmod 700 "$dir" || {
-		echo "  $dir cannot be created" >&2
+	reason=$(make_archives_dir "$typed" 2>&1) || {
+		echo "  $reason" >&2
 		return 1
 	}
 	CHECKED="$typed"
@@ -78,6 +77,17 @@ check_choice() {
 	r | remove) CHECKED=remove ;;
 	*)
 		echo "  l, u or r" >&2
+		return 1
+		;;
+	esac
+}
+
+check_listener_choice() {
+	case "$1" in
+	i | install | "") CHECKED=install ;;
+	r | remove) CHECKED=remove ;;
+	*)
+		echo "  i or r" >&2
 		return 1
 		;;
 	esac
@@ -97,7 +107,7 @@ install() {
 	need_root
 	local choice time keep dir offsite delete_local
 
-	if [ -f "$CRON_FILE" ]; then
+	if [ -f "$CONF_FILE" ]; then
 		echo "The backup is already installed:"
 		show_configuration
 		choice=$(ask "[l]eave it, [u]pdate it or [r]emove it" "l" check_choice) || exit 2
@@ -109,10 +119,21 @@ install() {
 		remove)
 			rm -f "$CRON_FILE" "$CONF_FILE"
 			unpublish_config
+			unpublish_host
 			echo "Backup removed: the cron entry and backup.conf are deleted. The archives are kept."
 			return 0
 			;;
 		esac
+	elif [ -f "$CRON_FILE" ]; then
+		echo "The backup is not installed: the cron entry only listens for the manager, which can install it."
+		choice=$(ask "[i]nstall it here, or [r]emove that cron entry too" "i" check_listener_choice) || exit 2
+		if [ "$choice" = "remove" ]; then
+			rm -f "$CRON_FILE"
+			unpublish_config
+			unpublish_host
+			echo "Cron entry removed: the manager can no longer install the backup. The archives are kept."
+			return 0
+		fi
 	fi
 
 	time=$(ask "Time of the backup, every day, on this server's clock, $(host_timezone) (HH:MM)" "$(conf_or BACKUP_TIME "$DEFAULT_TIME")" check_time) || exit 2
@@ -127,6 +148,7 @@ install() {
 	write_conf "$time" "$keep" "$dir" "$offsite" "$delete_local" || die "$CONF_FILE cannot be written"
 	write_cron "$time" || die "$CRON_FILE cannot be written"
 	publish_config
+	publish_host
 
 	echo "Backup installed:"
 	show_configuration

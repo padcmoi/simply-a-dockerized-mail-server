@@ -59,6 +59,8 @@ const EXPECTED_NO_ACL_AUTHED = [
   "POST /api/v1/backups/files/:name/download-link",
   "POST /api/v1/backups/files/:name/retrieve",
   "PUT /api/v1/backups/config",
+  "POST /api/v1/backups/config",
+  "DELETE /api/v1/backups/config",
   "DELETE /api/v1/auth/jwt/me/sessions/:id",
   "DELETE /api/v1/auth/jwt/me/two-factor",
   "GET /api/v1/auth/jwt/me/activity",

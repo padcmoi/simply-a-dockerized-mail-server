@@ -25,8 +25,21 @@ const configExample = { time: "02:30", keepDays: 5, offsite: "backup@backup.exam
 const stateExample = {
   configured: true,
   config: { ...configExample, dir: "./backup", timezone: "Europe/Paris", publishedAt: "2026-10-01T14:24:00Z" },
+  listening: true,
+  timezone: "Europe/Paris",
   pending: false,
-  lastRequest: { state: "applied", error: "", at: "2026-10-01T15:02:00Z" },
+  pendingAction: null,
+  lastRequest: { action: "configure", state: "applied", error: "", at: "2026-10-01T15:02:00Z" },
+};
+
+const uninstalledExample = {
+  configured: false,
+  config: null,
+  listening: true,
+  timezone: "Europe/Paris",
+  pending: false,
+  pendingAction: null,
+  lastRequest: { action: "uninstall", state: "applied", error: "", at: "2026-10-03T09:12:00Z" },
 };
 
 const retrievalExample = {
@@ -45,8 +58,11 @@ export const BackupOverviewDocs = () =>
     ApiOperation({
       summary: "Backup overview: configuration, pending change, last run",
       description:
-        "Root only, like every backup route. `configured` is false, and `config` null, until the backup is installed on the server " +
-        "with `./backup.sh`: the manager never installs nor removes it. `projectReadable` is false when the manager cannot look at " +
+        "Root only, like every backup route. `configured` is false, and `config` null, while the backup is not installed. `listening` " +
+        "is true while `scripts/backup.apply.sh` runs on the server every minute: the manager can then install the backup, which is " +
+        "otherwise installed on the server with `./backup.sh`. `timezone` is the clock of the server, the one of the times it is given. " +
+        "`pending` is true while the server has not answered the last request, `pendingAction` naming it: `configure`, `install` or " +
+        "`uninstall`; `lastRequest` holds its answer. `projectReadable` is false when the manager cannot look at " +
         "the folders of the server, in which case no archive can be checked nor downloaded. `retrieval` tells which archive the server " +
         "is opening on the off-site server, and where the last one stands: `ready` to be downloaded, `done` or `error`. `offsite` tells " +
         "when the host last listed the off-site server over ssh, whether it could, and whether a new listing is `pending`.",
@@ -184,11 +200,47 @@ export const UpdateBackupConfigDocs = () =>
       description:
         "manager-api writes the request in the folder it shares with the host; `scripts/backup.apply.sh`, started every minute " +
         "by the backup cron entry, checks every value again, rewrites `backup.conf` and the cron entry, and answers. Until then `pending` is true. " +
-        "The folder of the archives cannot be changed from here, and the backup can neither be installed nor removed from the manager.",
+        "The folder of the archives cannot be changed from here.",
     }),
     ApiBody({ schema: { example: configExample } }),
-    ApiResponse({ status: 200, schema: { example: { ...stateExample, pending: true } } }),
+    ApiResponse({ status: 200, schema: { example: { ...stateExample, pending: true, pendingAction: "configure" } } }),
     ApiResponse({ status: 400, description: "Invalid time, number of backups kept or off-site destination" }),
+    ApiResponse({ status: 409, description: "The backup is not installed on the server (`backup.notConfigured`)" }),
+    RootOnly()
+  );
+
+export const InstallBackupDocs = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: "Ask the server to install the backup",
+      description:
+        "Possible once `./backup.sh` has run on the server, whose cron entry keeps listening for the manager after an uninstall " +
+        "(`listening`). manager-api writes the request in the folder it shares with the host; `scripts/backup.apply.sh` checks every " +
+        "value again, writes `backup.conf` with the archives in `./backup` at the root of the project, adds the daily line to the cron " +
+        "entry and answers. Until then `pending` is true. The time is the one of the server's clock (`timezone`). Recorded in the activity journal.",
+    }),
+    ApiBody({ schema: { example: configExample } }),
+    ApiResponse({ status: 201, schema: { example: { ...uninstalledExample, pending: true, pendingAction: "install" } } }),
+    ApiResponse({ status: 400, description: "Invalid time, number of backups kept or off-site destination" }),
+    ApiResponse({
+      status: 409,
+      description:
+        "The backup is already installed (`backup.alreadyInstalled`), or nothing on the server listens for the manager (`backup.notListening`)",
+    }),
+    RootOnly()
+  );
+
+export const UninstallBackupDocs = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: "Ask the server to uninstall the backup",
+      description:
+        "manager-api writes the request in the folder it shares with the host; `scripts/backup.apply.sh` deletes `backup.conf` and the " +
+        "daily line of the cron entry, and answers. No backup runs anymore. The archives are kept, the runs already reported stay in the " +
+        "database, and the cron entry keeps the line that listens for the manager, so that the backup can be installed again from here. " +
+        "Until the answer `pending` is true. Recorded in the activity journal.",
+    }),
+    ApiResponse({ status: 200, schema: { example: { ...stateExample, pending: true, pendingAction: "uninstall" } } }),
     ApiResponse({ status: 409, description: "The backup is not installed on the server (`backup.notConfigured`)" }),
     RootOnly()
   );

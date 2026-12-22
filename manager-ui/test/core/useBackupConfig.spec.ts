@@ -18,7 +18,10 @@ const config = {
 const overviewOf = (over: Partial<BackupOverview> = {}): BackupOverview => ({
   configured: true,
   config,
+  listening: true,
+  timezone: "Etc/UTC",
   pending: false,
+  pendingAction: null,
   lastRequest: null,
   lastRun: null,
   projectReadable: true,
@@ -64,12 +67,44 @@ describe("useBackupConfig", () => {
     expect(serverTime.value).toBe("02:30");
   });
 
-  it("says the backup is not configured when the server published nothing", async () => {
-    call.mockResolvedValue(overviewOf({ configured: false, config: null }));
-    const { configured, valid, load } = useBackupConfig();
+  it("says the backup is not configured when the server published nothing and does not listen", async () => {
+    call.mockResolvedValue(overviewOf({ configured: false, config: null, listening: false }));
+    const { configured, installable, valid, load } = useBackupConfig();
     await load();
     expect(configured.value).toBe(false);
+    expect(installable.value).toBe(false);
     expect(valid.value).toBe(false);
+  });
+
+  it("installs the backup with the same form when it is not installed and the server listens", async () => {
+    call.mockResolvedValue(overviewOf({ configured: false, config: null }));
+    const { form, installable, serverZone, serverTime, valid, pending, load, save } = useBackupConfig();
+    await load();
+    expect(installable.value).toBe(true);
+    expect(serverZone.value).toBe("Etc/UTC");
+    expect(form).toEqual({ time: "02:30", keepDays: 5, offsite: "", offsiteDeleteLocal: true });
+    expect(valid.value).toBe(true);
+    form.time = "03:30";
+    form.keepDays = 2;
+    expect(serverTime.value).toBe("01:30");
+    call.mockResolvedValueOnce(overviewOf({ configured: false, config: null, pending: true, pendingAction: "install" }));
+    await save();
+    expect(call).toHaveBeenLastCalledWith("/backups/config", {
+      method: "POST",
+      body: { time: "01:30", keepDays: 2, offsite: "", offsiteDeleteLocal: true },
+    });
+    expect(pending.value).toBe(true);
+    expect(valid.value).toBe(false);
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({ title: "backups.config.installRequested", color: "success" }));
+  });
+
+  it("reports an install the server refused", async () => {
+    call.mockResolvedValue(overviewOf({ configured: false, config: null }));
+    const { load, save } = useBackupConfig();
+    await load();
+    call.mockRejectedValueOnce(new Error("refused"));
+    await save();
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({ title: "backups.config.installFailed", color: "error" }));
   });
 
   it("refuses a time, a number of backups or a destination the server would refuse", async () => {

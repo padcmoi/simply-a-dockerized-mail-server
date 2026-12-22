@@ -4,7 +4,10 @@ import { useBackups } from "~/composables/useBackups";
 const overview = {
   configured: true,
   config: null,
+  listening: true,
+  timezone: "UTC",
   pending: false,
+  pendingAction: null,
   lastRequest: null,
   lastRun: null,
   projectReadable: true,
@@ -185,6 +188,48 @@ describe("useBackups", () => {
       expect(retrieving.value).toBeNull();
       expect(assign).not.toHaveBeenCalled();
       expect(add).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("uninstall", () => {
+    it("asks the server to uninstall, then follows the request until it answered", async () => {
+      vi.useFakeTimers();
+      const asking = { ...overview, pending: true, pendingAction: "uninstall" };
+      const done = {
+        ...overview,
+        configured: false,
+        lastRequest: { action: "uninstall", state: "applied", error: "", at: "2026-10-03T09:12:00Z" },
+      };
+      let answer: typeof overview | typeof asking | typeof done = asking;
+      call.mockImplementation(async (path: string, options?: { method?: string }) => {
+        if (path === "/backups/config" && options?.method === "DELETE") return asking;
+        if (path === "/backups") return answer;
+        return [];
+      });
+      const { overview: state, uninstalling, uninstall } = useBackups();
+      await uninstall();
+      expect(call).toHaveBeenCalledWith("/backups/config", { method: "DELETE" });
+      expect(uninstalling.value).toBe(false);
+      expect(state.value?.pendingAction).toBe("uninstall");
+      expect(add).toHaveBeenCalledWith(expect.objectContaining({ title: "backups.uninstall.requested", color: "success" }));
+
+      answer = done;
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(state.value?.configured).toBe(false);
+      expect(state.value?.lastRequest?.action).toBe("uninstall");
+      const calls = call.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(20000);
+      expect(call.mock.calls.length).toBe(calls);
+    });
+
+    it("keeps the error in front of the user when the server refuses", async () => {
+      call.mockRejectedValueOnce(new Error("not installed"));
+      const { uninstalling, uninstall } = useBackups();
+      await uninstall();
+      expect(uninstalling.value).toBe(false);
+      expect(add).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "backups.uninstall.failed", color: "error", duration: 0 })
+      );
     });
   });
 });

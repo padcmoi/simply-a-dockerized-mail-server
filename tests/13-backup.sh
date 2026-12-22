@@ -80,10 +80,10 @@ t_backup_install() {
 	assert_contains "backup.install.update_cron" "5 4 * * * root" "$(cat "$cron")"
 
 	printf 'r\n' | "${run[@]}" >/dev/null 2>&1
-	if [[ ! -e "$cron" && ! -e "$conf" && ! -e "$work/managed/config.conf" ]]; then
-		pass "backup.install.remove" "cron entry, backup.conf and published config gone"
+	if [[ ! -e "$cron" && ! -e "$conf" && ! -e "$work/managed/config.conf" && ! -e "$work/managed/host.conf" ]]; then
+		pass "backup.install.remove" "cron entry, backup.conf, published config and listener gone"
 	else
-		fail "backup.install.remove" "the cron entry, backup.conf or the published config is still there"
+		fail "backup.install.remove" "the cron entry, backup.conf, the published config or the listener is still there"
 	fi
 	if sudo -n test -d "$work/archives"; then
 		pass "backup.install.remove_keeps_archives" "the archives folder is kept"
@@ -204,6 +204,78 @@ t_backup_apply() {
 	sudo -n rm -rf "$work"
 }
 
+t_backup_manager_lifecycle() {
+	section "Backup: installed and removed from the manager"
+	local work conf cron managed status
+	work=$(mktemp -d)
+	conf="$work/backup.conf"
+	cron="$work/cron"
+	managed="$work/managed"
+	local env=(sudo -n env "BACKUP_CONF=$conf" "BACKUP_CRON_FILE=$cron" "BACKUP_MANAGED_DIR=$managed" "BACKUP_DEFAULT_DIR=$work/archives")
+	ask_host() {
+		printf 'REQUEST_ID=44444444-4444-4444-4444-444444444444\nACTION=%s\nBACKUP_TIME=%s\nBACKUP_KEEP_DAYS=%s\nBACKUP_OFFSITE=%s\nBACKUP_OFFSITE_DELETE_LOCAL=%s\n' "$@" |
+			sudo -n tee "$managed/request.conf" >/dev/null
+		"${env[@]}" "$BACKUP_APPLY" >/dev/null 2>&1
+		sudo -n cat "$managed/status.conf" 2>/dev/null
+	}
+	gone() {
+		if ! sudo -n test -e "$2"; then
+			pass "$1" "$(basename "$2") gone"
+		else
+			fail "$1" "$(basename "$2") still there"
+		fi
+	}
+
+	printf '\n\n\n' | "${env[@]}" "$BACKUP_INSTALL" >/dev/null 2>&1
+	assert_contains "backup.install.publishes_the_listener" "TIMEZONE=" "$(sudo -n cat "$managed/host.conf" 2>/dev/null)"
+	assert_contains "backup.manager.install_refused_when_installed" "ERROR=the backup is already installed on this server" \
+		"$(ask_host install 03:00 4 "" yes)"
+
+	status=$(ask_host uninstall "" "" "" "")
+	assert_contains "backup.manager.uninstall_applied" "STATE=applied" "$status"
+	assert_contains "backup.manager.uninstall_named" "ACTION=uninstall" "$status"
+	gone "backup.manager.uninstall_deletes_backup_conf" "$conf"
+	gone "backup.manager.uninstall_unpublishes_the_config" "$managed/config.conf"
+	gone "backup.manager.uninstall_consumes_the_request" "$managed/request.conf"
+	assert_eq "backup.manager.uninstall_drops_the_daily_line" "0" "$(grep -c 'scripts/backup.sh' "$cron")"
+	assert_contains "backup.manager.uninstall_keeps_the_listener" "* * * * * root cd \"$PROJECT_DIR\" && scripts/backup.apply.sh" "$(cat "$cron")"
+	assert_contains "backup.manager.uninstall_still_listens" "TIMEZONE=" "$(sudo -n cat "$managed/host.conf" 2>/dev/null)"
+	if sudo -n test -d "$work/archives"; then
+		pass "backup.manager.uninstall_keeps_archives" "the archives folder is kept"
+	else
+		fail "backup.manager.uninstall_keeps_archives" "the archives folder was deleted"
+	fi
+
+	assert_contains "backup.manager.configure_refused_when_uninstalled" "ERROR=the backup is not installed on this server" \
+		"$(ask_host configure 05:00 3 "" yes)"
+	assert_contains "backup.manager.uninstall_refused_when_uninstalled" "ERROR=the backup is not installed on this server" \
+		"$(ask_host uninstall "" "" "" "")"
+	assert_contains "backup.manager.install_checks_the_time" "ERROR=the time is not HH:MM" "$(ask_host install 25:00 4 "" yes)"
+	assert_contains "backup.manager.install_checks_the_offsite" "ERROR=the off-site destination is not user@host:/path" \
+		"$(ask_host install 03:00 4 "x@y:/a; touch $work/pwned" yes)"
+	assert_contains "backup.manager.unknown_action_refused" "ERROR=the action is not configure, install or uninstall" \
+		"$(ask_host reboot 03:00 4 "" yes)"
+	gone "backup.manager.refused_install_writes_nothing" "$conf"
+	gone "backup.manager.nothing_executed" "$work/pwned"
+
+	status=$(ask_host install 04:20 6 "bob@backup.example.com:/srv/mail" no)
+	assert_contains "backup.manager.install_applied" "STATE=applied" "$status"
+	assert_contains "backup.manager.install_named" "ACTION=install" "$status"
+	assert_eq "backup.manager.install_time" "BACKUP_TIME=04:20" "$(grep '^BACKUP_TIME=' "$conf" 2>/dev/null)"
+	assert_eq "backup.manager.install_keep" "BACKUP_KEEP_DAYS=6" "$(grep '^BACKUP_KEEP_DAYS=' "$conf" 2>/dev/null)"
+	assert_eq "backup.manager.install_default_dir" "BACKUP_DIR=$work/archives" "$(grep '^BACKUP_DIR=' "$conf" 2>/dev/null)"
+	assert_eq "backup.manager.install_offsite" "BACKUP_OFFSITE=bob@backup.example.com:/srv/mail" "$(grep '^BACKUP_OFFSITE=' "$conf" 2>/dev/null)"
+	assert_contains "backup.manager.install_daily_line" "20 4 * * * root cd \"$PROJECT_DIR\" && scripts/backup.sh" "$(cat "$cron")"
+	assert_contains "backup.manager.install_listener_line" "* * * * * root cd \"$PROJECT_DIR\" && scripts/backup.apply.sh" "$(cat "$cron")"
+	assert_contains "backup.manager.install_publishes" "BACKUP_TIME=04:20" "$(sudo -n cat "$managed/config.conf" 2>/dev/null)"
+
+	ask_host uninstall "" "" "" "" >/dev/null
+	printf 'r\n' | "${env[@]}" "$BACKUP_INSTALL" >/dev/null 2>&1
+	gone "backup.install.removes_the_listener_left" "$cron"
+	gone "backup.install.unpublishes_the_listener" "$managed/host.conf"
+	sudo -n rm -rf "$work"
+}
+
 backup_sender() {
 	local file="$1" status="$2"
 	printf '#!/bin/sh\ncat >>"%s"\necho >>"%s"\nexit %s\n' "$file" "$file" "$status" >"$file.sh"
@@ -288,6 +360,7 @@ t_backup_static
 if sudo -n true 2>/dev/null; then
 	t_backup_install
 	t_backup_apply
+	t_backup_manager_lifecycle
 	backup_info_stand_in=0
 	if [[ ! -e "$PROJECT_DIR/INSTALL_INFO.txt" ]]; then
 		echo "stand-in written by tests/13-backup.sh" >"$PROJECT_DIR/INSTALL_INFO.txt" && backup_info_stand_in=1

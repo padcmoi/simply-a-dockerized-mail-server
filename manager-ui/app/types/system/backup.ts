@@ -10,7 +10,10 @@ export interface BackupConfig {
   publishedAt: string | null;
 }
 
+export type BackupRequestAction = "configure" | "install" | "uninstall";
+
 export interface BackupRequestStatus {
+  action: BackupRequestAction;
   state: "applied" | "error";
   error: string;
   at: string | null;
@@ -47,7 +50,13 @@ export interface BackupOffsiteCheck {
 export interface BackupOverview {
   configured: boolean;
   config: BackupConfig | null;
+  // True while the server runs scripts/backup.apply.sh: the backup can then be
+  // installed from the manager.
+  listening: boolean;
+  // The server's clock, the zone of the times it is given.
+  timezone: string;
   pending: boolean;
+  pendingAction: BackupRequestAction | null;
   lastRequest: BackupRequestStatus | null;
   lastRun: BackupRun | null;
   projectReadable: boolean;

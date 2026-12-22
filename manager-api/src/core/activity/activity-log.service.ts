@@ -61,6 +61,8 @@ export const ACTIVITY_ACTIONS = [
   "protection.enabled",
   "protection.disabled",
   "backup.config-requested",
+  "backup.install-requested",
+  "backup.uninstall-requested",
   "backup.download-requested",
   "backup.retrieval-requested",
 ] as const;

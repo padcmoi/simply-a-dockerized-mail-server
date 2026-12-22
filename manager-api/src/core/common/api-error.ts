@@ -61,6 +61,8 @@ export const API_ERROR_CODES = [
   "protection.locked",
   "protection.domainHoldsProtected",
   "backup.notConfigured",
+  "backup.alreadyInstalled",
+  "backup.notListening",
   "backup.fileUnavailable",
   "backup.retrievalBusy",
 ] as const;

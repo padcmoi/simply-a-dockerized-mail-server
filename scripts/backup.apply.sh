@@ -6,12 +6,19 @@
 # The manager drops a request in the folder it shares with the host, and reads
 # the answer there.
 #
-#   request.conf   a change of configuration. Every value is checked again
+#   request.conf   what to do with the backup, its ACTION: configure, the
+#                  default, install or uninstall. Every value is checked again
 #                  here, then backup.conf and the cron entry are rewritten, and
-#                  status.conf says what happened. The manager can change the
-#                  time, the number of backups kept and the off-site
-#                  destination: never the folder of the archives, and it can
-#                  neither install nor remove the backup.
+#                  status.conf says what happened. The manager sets the time,
+#                  the number of backups kept and the off-site destination,
+#                  never the folder of the archives: an install from the
+#                  manager puts them in ./backup. Uninstalling deletes
+#                  backup.conf and the daily line of the cron entry, never the
+#                  archives, and keeps the line that starts this script, so
+#                  that the manager can install the backup again.
+#
+#   host.conf      written here at each run: the manager reads in it that this
+#                  server listens for it, and in which time zone.
 #
 #   offsite-request.conf
 #                  the manager wants to know which archives are on the
@@ -44,9 +51,11 @@ STREAM_SSH_OPTIONS=(-o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 
 need_root
 MANAGED=$(managed_dir) || exit 0
+publish_host
 
 REQUEST=""
 STATUS=""
+ACTION=""
 REQUEST_ID=""
 ARCHIVE=""
 ARCHIVE_BYTES=""
@@ -56,6 +65,7 @@ say() {
 	tmp="$MANAGED/.$(basename "$STATUS").tmp"
 	{
 		echo "REQUEST_ID=$REQUEST_ID"
+		[ -z "$ACTION" ] || echo "ACTION=$ACTION"
 		[ -z "$ARCHIVE" ] || echo "NAME=$ARCHIVE"
 		[ -z "$ARCHIVE_BYTES" ] || echo "BYTES=$ARCHIVE_BYTES"
 		echo "STATE=$state"
@@ -79,8 +89,15 @@ open_request() {
 	[[ "$REQUEST_ID" =~ $REQUEST_ID_PATTERN ]] || REQUEST_ID=""
 }
 
+check_values() {
+	[[ "$1" =~ $TIME_PATTERN ]] || answer error "the time is not HH:MM"
+	[[ "$2" =~ $KEEP_DAYS_PATTERN ]] || answer error "the number of backups kept is not between 1 and 999"
+	[ -z "$3" ] || is_remote "$3" || answer error "the off-site destination is not user@host:/path"
+	[ "$4" = "yes" ] || [ "$4" = "no" ] || answer error "the delete choice is not yes or no"
+}
+
 apply_config() {
-	local time keep offsite delete_local
+	local action time keep offsite delete_local reason
 	REQUEST="$MANAGED/request.conf"
 	STATUS="$MANAGED/status.conf"
 	[ -f "$REQUEST" ] || return 0
@@ -88,18 +105,37 @@ apply_config() {
 	flock -n 8 || return 0
 
 	open_request
+	action=$(file_get "$REQUEST" ACTION)
+	ACTION="${action:-configure}"
 	time=$(file_get "$REQUEST" BACKUP_TIME)
 	keep=$(file_get "$REQUEST" BACKUP_KEEP_DAYS)
 	offsite=$(file_get "$REQUEST" BACKUP_OFFSITE)
 	delete_local=$(file_get "$REQUEST" BACKUP_OFFSITE_DELETE_LOCAL)
 
-	[ -f "$CONF_FILE" ] && [ -f "$CRON_FILE" ] || answer error "the backup is not installed on this server"
-	[[ "$time" =~ $TIME_PATTERN ]] || answer error "the time is not HH:MM"
-	[[ "$keep" =~ $KEEP_DAYS_PATTERN ]] || answer error "the number of backups kept is not between 1 and 999"
-	[ -z "$offsite" ] || is_remote "$offsite" || answer error "the off-site destination is not user@host:/path"
-	[ "$delete_local" = "yes" ] || [ "$delete_local" = "no" ] || answer error "the delete choice is not yes or no"
-
-	write_conf "$time" "$keep" "$(conf_or BACKUP_DIR "$DEFAULT_DIR")" "$offsite" "$delete_local" || answer error "backup.conf cannot be written"
+	case "$ACTION" in
+	configure)
+		[ -f "$CONF_FILE" ] && [ -f "$CRON_FILE" ] || answer error "the backup is not installed on this server"
+		check_values "$time" "$keep" "$offsite" "$delete_local"
+		write_conf "$time" "$keep" "$(conf_or BACKUP_DIR "$DEFAULT_DIR")" "$offsite" "$delete_local" || answer error "backup.conf cannot be written"
+		;;
+	install)
+		[ ! -f "$CONF_FILE" ] || answer error "the backup is already installed on this server"
+		check_values "$time" "$keep" "$offsite" "$delete_local"
+		reason=$(make_archives_dir "$DEFAULT_DIR" 2>&1) || answer error "$reason"
+		write_conf "$time" "$keep" "$DEFAULT_DIR" "$offsite" "$delete_local" || answer error "backup.conf cannot be written"
+		;;
+	uninstall)
+		[ -f "$CONF_FILE" ] || answer error "the backup is not installed on this server"
+		write_cron "" || answer error "the cron entry cannot be written"
+		rm -f "$CONF_FILE" || answer error "backup.conf cannot be deleted"
+		unpublish_config
+		answer applied ""
+		;;
+	*)
+		ACTION=""
+		answer error "the action is not configure, install or uninstall"
+		;;
+	esac
 	write_cron "$time" || answer error "the cron entry cannot be written"
 	publish_config
 	answer applied ""
