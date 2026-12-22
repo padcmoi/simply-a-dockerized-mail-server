@@ -9,5 +9,6 @@ import { SpfRecordService } from "./spf-record.service";
   imports: [TypeOrmModule.forFeature([VirtualDomain]), CustomPermissionGuardModule],
   controllers: [SpfRecordController],
   providers: [SpfRecordService],
+  exports: [SpfRecordService],
 })
 export class DomainsSpfRecordModule {}

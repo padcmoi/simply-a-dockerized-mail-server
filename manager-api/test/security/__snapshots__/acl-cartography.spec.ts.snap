@@ -186,6 +186,8 @@ exports[`auth/ACL cartography (security contract) > locks the full auth/ACL cart
   "POST /api/v1/config/mail/select  ::  auth=ApiToken+JWT guards=[RootGuard]",
   "POST /api/v1/config/mail/test  ::  auth=ApiToken+JWT guards=[RootGuard]",
   "POST /api/v1/config/mail/verify  ::  auth=ApiToken+JWT guards=[RootGuard]",
+  "POST /api/v1/config/postfix/relay-spf  ::  auth=ApiToken+JWT guards=[RootGuard]",
+  "POST /api/v1/config/postfix/relay-test  ::  auth=ApiToken+JWT guards=[RootGuard]",
   "POST /api/v1/dmarc/inbox/scan  ::  auth=ApiToken+JWT guards=[GlobalPermissionGuard] global:dmarc[access,import-dmarc-reports]",
   "POST /api/v1/dmarc/outgoing/:id/retry  ::  auth=ApiToken+JWT guards=[GlobalPermissionGuard] global:dmarc[access,send-dmarc-reports]",
   "POST /api/v1/dmarc/outgoing/run  ::  auth=ApiToken+JWT guards=[GlobalPermissionGuard] global:dmarc[access,send-dmarc-reports]",

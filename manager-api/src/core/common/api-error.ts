@@ -57,6 +57,7 @@ export const API_ERROR_CODES = [
   "securityQuestion.alreadySet",
   "securityQuestion.required",
   "postfix.domainNotHosted",
+  "postfix.relaySecretMissing",
   "protection.locked",
   "protection.domainHoldsProtected",
   "backup.notConfigured",

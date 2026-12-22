@@ -4,6 +4,7 @@ import {
   SpfRecordService,
   ipv4InRange,
   recommendedSpfRecord,
+  spfHolds,
   spfTerms,
 } from "../../src/api/domains/spf-record/spf-record.service";
 
@@ -133,6 +134,108 @@ describe("SpfRecordService", () => {
     await expect(svc.describe("example.org")).resolves.toMatchObject({
       covered: true,
       txtRecord: "v=spf1 mx ip4:203.0.113.10 -all",
+    });
+  });
+});
+
+describe("the SPF record in relay mode", () => {
+  it("adds each relay's mechanism after the server, once, and keeps the ending", () => {
+    expect(recommendedSpfRecord(null, ["203.0.113.10"], ["include:spf.relay.test"])).toBe(
+      "v=spf1 mx ip4:203.0.113.10 include:spf.relay.test -all"
+    );
+    expect(
+      recommendedSpfRecord(
+        "v=spf1 mx INCLUDE:spf.relay.test ~all",
+        ["203.0.113.10"],
+        ["include:spf.relay.test", "ip4:198.51.100.0/24"]
+      )
+    ).toBe("v=spf1 mx ip4:203.0.113.10 include:spf.relay.test ip4:198.51.100.0/24 ~all");
+  });
+
+  it("counts a relay as granted only by a passing term", () => {
+    expect(spfHolds("v=spf1 mx include:spf.relay.test -all", "include:spf.relay.test")).toBe(true);
+    expect(spfHolds("v=spf1 mx +INCLUDE:Spf.Relay.Test -all", "include:spf.relay.test")).toBe(true);
+    expect(spfHolds("v=spf1 mx ~include:spf.relay.test -all", "include:spf.relay.test")).toBe(false);
+    expect(spfHolds("v=spf1 mx include:spf.relay.test.evil -all", "include:spf.relay.test")).toBe(false);
+  });
+
+  describe("SpfRecordService.relayPlan", () => {
+    let svc: SpfRecordService;
+    const records: Record<string, string[] | Error> = {
+      "a.test": ["v=spf1 mx include:spf.relay.test -all"],
+      "b.test": ["v=spf1 include:_spf.google.com ~all"],
+      "c.test": ["v=spf1 -all", "v=spf1 mx -all"],
+      "d.test": Object.assign(new Error("nx"), { code: "ENODATA" }),
+    };
+
+    beforeEach(() => {
+      vi.restoreAllMocks();
+      vi.stubEnv("MAIL_HOSTNAME", "Mail.Example.org");
+      svc = new SpfRecordService();
+      vi.spyOn(dns, "resolve4").mockResolvedValue(["203.0.113.10"]);
+      vi.spyOn(dns, "resolveTxt").mockImplementation(async (name: string) => {
+        const found = records[name];
+        if (!found || found instanceof Error) throw found ?? new Error("nx");
+        return found.map((record) => [record]);
+      });
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("reads every domain and proposes, domain by domain, the record that grants the relays", async () => {
+      const plan = await svc.relayPlan(
+        ["a.test", "B.test", "c.test", "d.test"],
+        ["include:SPF.relay.test", "include:spf.relay.test"]
+      );
+      expect(plan).toEqual({
+        mailHost: "mail.example.org",
+        ips: ["203.0.113.10"],
+        domains: [
+          {
+            domain: "a.test",
+            published: "v=spf1 mx include:spf.relay.test -all",
+            multiple: false,
+            recommended: "v=spf1 mx ip4:203.0.113.10 include:spf.relay.test -all",
+            relays: [{ spf: "include:spf.relay.test", present: true }],
+            covered: true,
+            error: null,
+          },
+          {
+            domain: "b.test",
+            published: "v=spf1 include:_spf.google.com ~all",
+            multiple: false,
+            recommended: "v=spf1 mx ip4:203.0.113.10 include:spf.relay.test include:_spf.google.com ~all",
+            relays: [{ spf: "include:spf.relay.test", present: false }],
+            covered: false,
+            error: null,
+          },
+          {
+            domain: "c.test",
+            published: "v=spf1 -all",
+            multiple: true,
+            recommended: "v=spf1 mx ip4:203.0.113.10 include:spf.relay.test -all",
+            relays: [{ spf: "include:spf.relay.test", present: false }],
+            covered: false,
+            error: null,
+          },
+          {
+            domain: "d.test",
+            published: null,
+            multiple: false,
+            recommended: "v=spf1 mx ip4:203.0.113.10 include:spf.relay.test -all",
+            relays: [{ spf: "include:spf.relay.test", present: false }],
+            covered: false,
+            error: "ENODATA",
+          },
+        ],
+      });
+    });
+
+    it("looks no address up without a mail hostname", async () => {
+      vi.stubEnv("MAIL_HOSTNAME", "");
+      const plan = await svc.relayPlan(["d.test"], ["include:spf.relay.test"]);
+      expect(plan.ips).toEqual([]);
+      expect(dns.resolve4).not.toHaveBeenCalled();
+      expect(plan.domains[0]?.recommended).toBe("v=spf1 mx include:spf.relay.test -all");
     });
   });
 });

@@ -107,6 +107,8 @@ const EXPECTED_NO_ACL_AUTHED = [
   "POST /api/v1/config/mail/select",
   "POST /api/v1/config/mail/test",
   "POST /api/v1/config/mail/verify",
+  "POST /api/v1/config/postfix/relay-spf",
+  "POST /api/v1/config/postfix/relay-test",
   "POST /api/v1/accounts/invite/:token/claim",
   "POST /api/v1/groups/:id/members/all",
   "POST /api/v1/my-space/domains/:domainId/aliases",

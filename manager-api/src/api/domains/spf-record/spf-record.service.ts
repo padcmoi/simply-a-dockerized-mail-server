@@ -26,8 +26,15 @@ function passing(term: string): string | null {
   return term.replace(/^\+/, "").toLowerCase();
 }
 
-export function recommendedSpfRecord(published: string | null, ips: string[]): string {
-  const ours = ["mx", ...ips.map((ip) => `ip4:${ip}`)];
+// `~include:` or `-include:` names the relay without allowing it.
+export function spfHolds(record: string, mechanism: string): boolean {
+  const wanted = mechanism.toLowerCase();
+  return spfTerms(record).some((term) => passing(term) === wanted);
+}
+
+// The server stays in the record, so going back to local needs no DNS change.
+export function recommendedSpfRecord(published: string | null, ips: string[], relayMechanisms: string[] = []): string {
+  const ours = ["mx", ...ips.map((ip) => `ip4:${ip}`), ...relayMechanisms.map((mechanism) => mechanism.toLowerCase())];
   if (!published) return ["v=spf1", ...ours, "-all"].join(" ");
   const terms = spfTerms(published);
   const bare = (term: string) => term.replace(/^[+~?-]/, "").toLowerCase();
@@ -73,6 +80,31 @@ export class SpfRecordService {
       if (name === "mx" && (await this.exchanges(host)).includes(ip)) return true;
     }
     return false;
+  }
+
+  // What each hosted domain publishes against what relay mode needs, read from the DNS.
+  async relayPlan(domains: string[], mechanisms: string[]) {
+    const mailHost = (process.env.MAIL_HOSTNAME ?? "").toLowerCase();
+    const ips = mailHost ? await this.addresses(mailHost) : [];
+    const wanted = [...new Set(mechanisms.map((mechanism) => mechanism.toLowerCase()))];
+    const plans = await Promise.all(
+      domains.map(async (domain) => {
+        const name = domain.toLowerCase();
+        const { records, error } = await this.txt(name);
+        const published = records[0] ?? null;
+        const relays = wanted.map((spf) => ({ spf, present: published !== null && spfHolds(published, spf) }));
+        return {
+          domain: name,
+          published,
+          multiple: records.length > 1,
+          recommended: recommendedSpfRecord(published, ips, wanted),
+          relays,
+          covered: published !== null && relays.every((relay) => relay.present),
+          error,
+        };
+      })
+    );
+    return { mailHost, ips, domains: plans };
   }
 
   async describe(domain: string) {

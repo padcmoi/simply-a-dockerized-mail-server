@@ -42,6 +42,7 @@ import { DmarcIncomingRecord } from "../entities/dmarc-incoming-record.entity";
 import { DmarcInboxMessage } from "../entities/dmarc-inbox-message.entity";
 import { BackupRun } from "../entities/backup-run.entity";
 import { BackupFile } from "../entities/backup-file.entity";
+import { PostfixRelay } from "../entities/postfix-relay.entity";
 
 // Stand-alone DataSource used exclusively by the TypeORM CLI (migration:generate,
 // migration:run, migration:revert, migration:show). The Nest runtime keeps its
@@ -111,6 +112,7 @@ export default new DataSource({
     DmarcInboxMessage,
     BackupRun,
     BackupFile,
+    PostfixRelay,
   ],
   migrations: ["src/core/database/migrations/*.ts"],
   migrationsTableName: "migrations",

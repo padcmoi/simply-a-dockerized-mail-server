@@ -4,6 +4,7 @@ import { PassportAuthModule } from "../../core/auth/passport/passport.module";
 import { MailerModule } from "../../core/mailer/mailer.module";
 import { PostfixSettingsModule } from "../../core/postfix/postfix-settings.module";
 import { SettingsModule } from "../../core/settings/settings.module";
+import { DomainsSpfRecordModule } from "../domains/spf-record/spf-record.module";
 import { MailConfigController } from "./mail-config.controller";
 import { MailCadenceController } from "./mail-cadence.controller";
 import { AlertController } from "./alert.controller";
@@ -15,7 +16,7 @@ import { SupervisionRetentionController } from "./supervision-retention.controll
 import { TicketsConfigController } from "./tickets-config.controller";
 
 @Module({
-  imports: [MailerModule, SettingsModule, PassportAuthModule, PostfixSettingsModule, ActivityLogModule],
+  imports: [MailerModule, SettingsModule, PassportAuthModule, PostfixSettingsModule, DomainsSpfRecordModule, ActivityLogModule],
   controllers: [
     MailConfigController,
     MailCadenceController,
