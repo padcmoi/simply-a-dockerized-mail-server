@@ -35,6 +35,8 @@ const exportItems = computed(() => [
   ],
 ]);
 
+const relays = computed(() => (report.value?.outbound?.mode === "relay" ? report.value.outbound.relays.join(", ") : null));
+
 const verdict = computed(() => {
   const counts = report.value?.counts;
   if (!counts) return null;
@@ -65,10 +67,15 @@ watch(
 function saveReport(format: "txt" | "json") {
   const current = report.value;
   if (!current) return;
-  const translated = (prefix: string) => (id: string) => {
-    const key = `deliverability.${prefix}.${id}`;
-    const text = t(key);
+  const translated = (prefix: string) => (check: DeliverabilityCheck) => {
+    const key = `deliverability.${prefix}.${checkTextId(check.id)}`;
+    const text = t(key, check.params ?? {});
     return text === key ? null : text;
+  };
+  const hint = (check: DeliverabilityCheck) => {
+    const text = translated("hints")(check);
+    if (!check.params?.relayMode) return text;
+    return [text, t("deliverability.relayModeNote")].filter(Boolean).join(" ");
   };
   const content =
     format === "json"
@@ -78,8 +85,9 @@ function saveReport(format: "txt" | "json") {
           checkedAt: t("deliverability.checkedAt", { at: formatDateTime(current.checkedAt) }),
           sections: Object.fromEntries(DELIVERABILITY_SECTIONS.map((s) => [s, t(`deliverability.sections.${s}`)])),
           status: Object.fromEntries((["pass", "warn", "fail"] as const).map((s) => [s, t(`deliverability.status.${s}`)])),
-          label: (id: string) => translated("checks")(id) ?? id,
-          hint: translated("hints"),
+          label: (check: DeliverabilityCheck) => translated("checks")(check) ?? check.id,
+          hint,
+          outbound: relays.value ? t("deliverability.relayMode.title", { relays: relays.value }) : null,
         });
   downloadReport(
     content,
@@ -143,6 +151,24 @@ async function execute(refresh = false) {
         </UButton>
       </div>
     </div>
+
+    <UAlert
+      v-if="report?.outboundChanged"
+      color="warning"
+      variant="subtle"
+      icon="i-lucide-history"
+      :title="t('deliverability.outboundChanged.title')"
+      :description="t('deliverability.outboundChanged.description')"
+    />
+
+    <UAlert
+      v-if="relays"
+      color="info"
+      variant="subtle"
+      icon="i-lucide-route"
+      :title="t('deliverability.relayMode.title', { relays })"
+      :description="t('deliverability.relayMode.description')"
+    />
 
     <UAlert
       v-if="verdict === 'pass'"

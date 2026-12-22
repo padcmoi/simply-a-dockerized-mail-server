@@ -506,6 +506,9 @@ export interface Locales {
     failed: string;
     docTitle: string;
     docHint: string;
+    relayModeNote: string;
+    relayMode: { title: string; description: string };
+    outboundChanged: { title: string; description: string };
     status: { pass: string; warn: string; fail: string };
     sections: { identity: string; dns: string; server: string; reputation: string };
     verdict: {
@@ -552,6 +555,8 @@ export interface Locales {
       blocklists: string;
       dnswl: string;
       "ip-neighbourhood": string;
+      "relay-spf": string;
+      "relay-auth": string;
     };
     // Optional: only the checks that have a second, cheaper answer carry one.
     alternatives: Partial<Record<string, string>>;
@@ -591,6 +596,8 @@ export interface Locales {
       blocklists: string;
       dnswl: string;
       "ip-neighbourhood": string;
+      "relay-spf": string;
+      "relay-auth": string;
     };
   };
   notifications: {

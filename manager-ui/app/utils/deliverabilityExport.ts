@@ -11,9 +11,10 @@ export interface ReportLabels {
   title: string;
   sections: Record<string, string>;
   status: Record<string, string>;
-  label: (id: string) => string;
-  hint: (id: string) => string | null;
+  label: (check: DeliverabilityCheck) => string;
+  hint: (check: DeliverabilityCheck) => string | null;
   checkedAt: string;
+  outbound: string | null;
 }
 
 export function reportAsText(report: DeliverabilityReport, labels: ReportLabels) {
@@ -21,6 +22,7 @@ export function reportAsText(report: DeliverabilityReport, labels: ReportLabels)
   lines.push(`# ${labels.title} - ${report.domain}`, "");
   lines.push(`${labels.checkedAt}`);
   if (report.mxHost) lines.push(`MX: ${report.mxHost}${report.mailIp ? ` (${report.mailIp})` : ""}`);
+  if (labels.outbound) lines.push(labels.outbound);
   lines.push(
     "",
     Object.entries(report.counts)
@@ -34,12 +36,12 @@ export function reportAsText(report: DeliverabilityReport, labels: ReportLabels)
     if (!checks.length) continue;
     lines.push(`## ${title}`, "");
     for (const check of checks) {
-      lines.push(`[${(labels.status[check.status] ?? check.status).toUpperCase()}] ${labels.label(check.id)}`);
+      lines.push(`[${(labels.status[check.status] ?? check.status).toUpperCase()}] ${labels.label(check)}`);
       if (check.evidence) lines.push(`    ${check.evidence}`);
       // The fix only rides along where it is due: a passing check needs no
       // instruction, and a report full of advice nobody has to follow is a
       // report nobody reads.
-      const hint = check.status === "pass" ? null : labels.hint(check.id);
+      const hint = check.status === "pass" ? null : labels.hint(check);
       if (hint) lines.push(`    -> ${hint}`);
       lines.push("");
     }

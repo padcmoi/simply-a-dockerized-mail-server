@@ -12,10 +12,19 @@ import { join } from "node:path";
 const PROBE_DIR = join(__dirname, "..", "..", "..", "images", "deliverability-probe");
 const LOCALES = ["en_GB", "fr_FR"];
 
-// Two ids the probe emits from inside another check's directory, and two the
-// manager adds from its own database. Neither has a directory of its own, and
-// both still need a label.
-const EXTRA_IDS = ["dkim-selector-known", "mta-sts-policy", "tls-certificate-expiry", "role-postmaster", "role-abuse"];
+// Ids the probe emits from inside another check's directory, and ids the
+// manager adds itself: the role addresses, and the relay rows of relay mode
+// (`relay-spf-<n>`, worded once). None has a directory of its own, and all
+// still need a label.
+const EXTRA_IDS = [
+  "dkim-selector-known",
+  "mta-sts-policy",
+  "tls-certificate-expiry",
+  "role-postmaster",
+  "role-abuse",
+  "relay-spf",
+  "relay-auth",
+];
 
 function probeIds(): string[] {
   const ids: string[] = [];

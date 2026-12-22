@@ -11,8 +11,13 @@ vi.mock("../../src/api/domains/deliverability/deliverability.probe", () => ({ as
 vi.mock("../../src/api/domains/deliverability/deliverability.store", () => ({ readStoredReport, storeReport }));
 
 import { DeliverabilityService } from "../../src/api/domains/deliverability/deliverability.service";
+import { SpfRecordService } from "../../src/api/domains/spf-record/spf-record.service";
 import { ApiError } from "../../src/core/common/api-error";
+import type { AppSetting } from "../../src/core/entities/app-setting.entity";
 import type { DkimKeyEntity } from "../../src/core/entities/dkim-key.entity";
+import type { PostfixRelay } from "../../src/core/entities/postfix-relay.entity";
+import type { VirtualDomain } from "../../src/core/entities/virtual-domain.entity";
+import { PostfixSettingsService } from "../../src/core/postfix/postfix-settings.service";
 import type { VirtualAlias } from "../../src/core/entities/virtual-alias.entity";
 import type { VirtualUser } from "../../src/core/entities/virtual-user.entity";
 import { entity, qbMock, repoMock } from "../helpers/mocks";
@@ -70,7 +75,13 @@ describe("DeliverabilityService", () => {
     dkimKeys = repoMock<DkimKeyEntity>();
     recipients = repoMock<VirtualUser>();
     aliases = repoMock<VirtualAlias>();
-    svc = new DeliverabilityService(dkimKeys, recipients, aliases);
+    // Local delivery, the default: nothing stored for the outbound settings.
+    const settings = repoMock<AppSetting>();
+    const relays = repoMock<PostfixRelay>();
+    settings.find.mockResolvedValue([]);
+    relays.find.mockResolvedValue([]);
+    const postfix = new PostfixSettingsService(settings, repoMock<VirtualDomain>(), relays);
+    svc = new DeliverabilityService(dkimKeys, recipients, aliases, postfix, new SpfRecordService());
     dkimKeys.findOne.mockResolvedValue(entity<DkimKeyEntity>({ domain: "example.org", selector: "dkim202608" }));
     // A role address is held when postfix would deliver to it, which is a
     // narrower question than whether a row bears its name: the recipient count

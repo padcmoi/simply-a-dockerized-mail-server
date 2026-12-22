@@ -18,6 +18,9 @@ export interface DeliverabilityReport {
   mailIp: string | null;
   // The address the probe spoke from, outside every docker network.
   probedFrom: string;
+  // Absent from a report kept since before 2.1 (local mode).
+  outbound?: { mode: "local" | "relay"; relays: string[] };
+  outboundChanged?: boolean;
   counts: Record<CheckStatus, number>;
   checks: DeliverabilityCheck[];
 }

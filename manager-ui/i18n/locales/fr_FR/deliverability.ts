@@ -16,6 +16,17 @@ export default {
   docTitle: "La méthode complète est documentée",
   docHint:
     "docs/delivery/deliverability.md reprend la même check-list avec la signification de chaque résultat, et ce qu'il reste à faire quand tout est vert et que le courrier part quand même en spam.",
+  relayModeNote:
+    "Mode relais : le serveur n'envoie plus lui-même le courrier du domaine, seulement les avis de non-remise et les redirections d'expéditeurs extérieurs. Ce point ne décide plus de la boîte de réception du domaine, il compte comme bon.",
+  relayMode: {
+    title: "Envoi par relais : {relays}",
+    description:
+      "Le courrier de ce domaine part par ces relais. Les contrôles de l'adresse du serveur comptent comme bons, puisqu'elle n'envoie plus le courrier du domaine, et chaque relais est vérifié : son mécanisme dans le SPF du domaine, et qu'il accepte son compte.",
+  },
+  outboundChanged: {
+    title: "Le mode d'envoi a changé depuis ce rapport",
+    description: "Le mode ou les relais ne sont plus ceux de ce rapport. Relancez les contrôles pour vérifier le trajet actuel du courrier.",
+  },
   status: { pass: "Bon", warn: "À surveiller", fail: "En échec" },
   sections: {
     identity: "Identité réseau",
@@ -67,6 +78,8 @@ export default {
     blocklists: "L'adresse n'est sur aucune liste noire",
     dnswl: "L'adresse est sur la liste blanche dnswl",
     "ip-neighbourhood": "L'adresse n'est pas dans un pool jetable",
+    "relay-spf": "Le SPF autorise le relais {host}",
+    "relay-auth": "Le relais {host} accepte le compte du serveur",
   },
   // La seconde réponse, en couleur d'accent parce que c'est la moins chère et
   // celle qu'on ne voit pas.
@@ -112,5 +125,8 @@ export default {
     blocklists: "Une liste qui n'a pas répondu n'a rien innocenté. Là où l'adresse est réellement listée, corrigez la cause avant de demander le retrait : un délistage sans correction, c'est un re-listage et une crédibilité brulée.",
     dnswl: "dnswl.org est la liste blanche publique que beaucoup de filtres lisent, et l'inscription est gratuite. Ne pas y être ne coute rien en soi ; c'est un signal laissé de coté.",
     "ip-neighbourhood": "{generic} des {total} adresses voisines portent un nom d'hébergeur générique : cette plage est notée par bloc, et aucun enregistrement DNS n'y change quoi que ce soit. Faire sortir le courrier par un relais réputé est la réponse réaliste.",
+    "relay-spf": "Ajoutez {spf} au SPF du domaine, avant le all final. La page Administration du domaine donne l'enregistrement complet.",
+    "relay-auth":
+      "Postfix ne peut pas s'authentifier auprès de {host}:{port}, la réponse du relais est ci-dessus. Vérifiez l'identifiant et la clé dans Configuration, Postfix, Envoi sortant, puis testez la connexion.",
   },
 } satisfies Locales["deliverability"];

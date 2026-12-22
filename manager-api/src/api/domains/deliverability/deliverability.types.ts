@@ -31,6 +31,18 @@ export interface DeliverabilityReport {
   // The address the probe spoke from. It has to be one postfix does not trust,
   // or every answer it got is the answer given to a trusted client.
   probedFrom: string;
+  // Absent from a report kept since before 2.1 (local mode).
+  outbound?: ReportOutbound;
   counts: Record<CheckStatus, number>;
   checks: CheckResult[];
+}
+
+export interface ReportOutbound {
+  mode: "local" | "relay";
+  relays: string[];
+}
+
+// Worked out on every read, never stored.
+export interface DeliverabilityAnswer extends DeliverabilityReport {
+  outboundChanged: boolean;
 }

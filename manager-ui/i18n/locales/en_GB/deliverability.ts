@@ -16,6 +16,17 @@ export default {
   docTitle: "The full method is documented",
   docHint:
     "docs/delivery/deliverability.md holds the same checklist with what each result means, plus what is left when everything is green and mail still lands in spam.",
+  relayModeNote:
+    "Relay mode: the server no longer sends the domain's mail itself, only the bounces and the forwards of outside senders. This point no longer decides whether the domain's mail reaches the inbox, so it counts as passed.",
+  relayMode: {
+    title: "Sending through relays: {relays}",
+    description:
+      "This domain's mail leaves through these relays. The checks of the server's own address count as passed, since it no longer sends the domain's mail, and each relay is checked: its mechanism in the domain's SPF, and that it accepts its account.",
+  },
+  outboundChanged: {
+    title: "The way mail leaves changed since this report",
+    description: "The mode or the relays are no longer those of this report. Run the checks again to verify the mail's current route.",
+  },
   status: { pass: "Pass", warn: "Warning", fail: "Failed" },
   sections: {
     identity: "Network identity",
@@ -67,6 +78,8 @@ export default {
     blocklists: "The address is on no blocklist",
     dnswl: "The address is on the dnswl whitelist",
     "ip-neighbourhood": "The address is not in a throwaway pool",
+    "relay-spf": "The SPF authorizes the relay {host}",
+    "relay-auth": "The relay {host} accepts the server's account",
   },
   // The second answer, painted in the accent colour because it is the cheap one
   // and it is the one readers miss.
@@ -112,5 +125,8 @@ export default {
     blocklists: "A list that did not answer has cleared nothing. Where the address is genuinely listed, fix the cause before asking for removal: a delisting without a fix means re-listing and burnt credibility.",
     dnswl: "dnswl.org is the public whitelist many filters read, and registering is free. Not being on it costs nothing by itself; it is a signal left on the table.",
     "ip-neighbourhood": "{generic} of the {total} neighbouring addresses carry a generic hosting name: this range is scored as a block, and no DNS record changes that. Relaying outbound through a reputable smarthost is the realistic answer.",
+    "relay-spf": "Add {spf} to the domain's SPF, before the final all. The domain's Administration page gives the full record.",
+    "relay-auth":
+      "Postfix cannot sign in to {host}:{port}, the relay's answer is above. Check the username and the key in Configuration, Postfix, Outbound mail, then test the connection.",
   },
 } satisfies Locales["deliverability"];
