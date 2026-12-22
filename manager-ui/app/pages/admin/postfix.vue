@@ -78,7 +78,7 @@ onMounted(() => {
             size="sm"
             class="shrink-0"
             :aria-label="t('postfixPage.settings')"
-            to="/admin/config/postfix"
+            to="/admin/config/postfix/queue"
           >
             <span class="hidden sm:inline">{{ t("postfixPage.settings") }}</span>
           </UButton>

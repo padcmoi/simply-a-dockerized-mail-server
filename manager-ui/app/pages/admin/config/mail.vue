@@ -214,7 +214,7 @@ watch(useDataRefresh().tick, () => refreshList().catch(() => undefined));
 
     <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
       <span class="text-muted">{{ t("config.mail.serverRelayNote") }}</span>
-      <UButton icon="i-lucide-send" color="neutral" variant="ghost" size="sm" to="/admin/config/postfix">
+      <UButton icon="i-lucide-send" color="neutral" variant="ghost" size="sm" to="/admin/config/postfix/outbound">
         {{ t("config.postfix.outbound.title") }}
       </UButton>
     </div>
