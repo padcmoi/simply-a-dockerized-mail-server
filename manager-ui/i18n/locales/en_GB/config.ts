@@ -81,6 +81,7 @@ export default {
     doneActive: "{provider} is validated and active.",
     doneValidated: "{provider} is validated.",
     useProvider: "Use this provider",
+    serverRelayNote: "This page only sets the manager's own mail. To send all the server's mail through a relay:",
   },
   postfix: {
     cardTitle: "Postfix",
@@ -112,6 +113,232 @@ export default {
     saveFailed: "Could not save",
     loadFailed: "Could not load",
     reset: "Factory values",
+    outbound: {
+      title: "Outbound mail",
+      running: {
+        local: "Postfix: local delivery",
+        relay: "Postfix: through relays",
+        unknown: "Postfix: mode unknown",
+        hint: "The mode Postfix sends with right now, read from its own configuration.",
+        notApplied: "Choice not applied yet",
+      },
+      local: "Local (default)",
+      localHint:
+        "Postfix hands every message to the recipient's server itself. The server's address, its reverse DNS and its reputation decide whether mail reaches the inbox.",
+      relay: "Relay",
+      relayHint:
+        "The mail of the hosted domains leaves through a reputable sending service, Brevo for instance. Useful when the server's address is new, poorly rated or without a proper reverse DNS.",
+      kept: "Relays saved: {count}. Unused in local mode, they come back into service, keys included, when relay mode is chosen again.",
+      forget: "Forget the relays",
+      orderHint:
+        "The relays are tried in order: the next one only serves when the one before it does not answer. A relay that answers and permanently refuses a message does not pass it on: the message returns to its sender. Five relays at most.",
+      relayTitle: "Relay {n}",
+      primary: "Primary",
+      fallback: "Fallback",
+      moveUp: "Move up",
+      moveDown: "Move down",
+      remove: "Remove",
+      providerLabel: "Provider",
+      providers: {
+        brevo: {
+          label: "Brevo",
+          username: "Brevo SMTP login",
+          usernameHint: "The login shown in Brevo under SMTP & API, SMTP tab. Not the name of the key.",
+          secret: "SMTP key",
+          secretHint:
+            "The value of a Brevo SMTP key (SMTP & API, SMTP keys), not its name. Encrypted at rest, never shown again.",
+          authenticate:
+            "in Senders, domains and dedicated IPs, Domains tab, add and authenticate every domain that sends. If the domain already publishes a DMARC record, choose the manual setup: the automatic one may replace it.",
+        },
+        ses: {
+          label: "Amazon SES",
+          username: "SMTP username",
+          usernameHint: "Created in the SES console, SMTP settings, Create SMTP credentials.",
+          secret: "SMTP password",
+          secretHint:
+            "Given once when the SMTP credentials are created, it is not the IAM secret key. Encrypted at rest, never shown again.",
+          authenticate:
+            "in the SES console, Identities, create one identity per domain that sends and publish its DKIM records. The host has to be the one of the account's region (email-smtp.eu-west-3.amazonaws.com for Paris), and the account has to leave the sandbox: until then SES only sends to verified addresses.",
+        },
+        scaleway: {
+          label: "Scaleway Transactional Email",
+          username: "Project ID",
+          usernameHint: "The ID of the Scaleway project, shown in its settings.",
+          secret: "API secret key",
+          secretHint: "The secret key of an API key with access to Transactional Email. Encrypted at rest, never shown again.",
+          authenticate:
+            "in the console, Transactional Email, add every domain that sends, publish the SPF, DKIM and MX records it gives, then wait for it to be verified.",
+        },
+        "mailgun-eu": {
+          label: "Mailgun (EU)",
+          username: "SMTP username",
+          usernameHint:
+            "Created for the domain under Domain settings, SMTP credentials, for instance postmaster{'@'}your-domain.",
+          secret: "SMTP password",
+          secretHint: "The password of that SMTP username. Encrypted at rest, never shown again.",
+          authenticate:
+            "in Sending, Domains, add every domain that sends and publish the DNS records it gives. EU and US accounts are separate: pick the region the domain was created in.",
+        },
+        mailgun: {
+          label: "Mailgun (US)",
+          username: "SMTP username",
+          usernameHint:
+            "Created for the domain under Domain settings, SMTP credentials, for instance postmaster{'@'}your-domain.",
+          secret: "SMTP password",
+          secretHint: "The password of that SMTP username. Encrypted at rest, never shown again.",
+          authenticate:
+            "in Sending, Domains, add every domain that sends and publish the DNS records it gives. EU and US accounts are separate: pick the region the domain was created in.",
+        },
+        sendgrid: {
+          label: "SendGrid (Twilio)",
+          username: "Username",
+          usernameHint: "Always the word apikey, as is.",
+          secret: "API key",
+          secretHint: "A SendGrid API key with the Mail Send permission. Encrypted at rest, never shown again.",
+          authenticate:
+            "in Settings, Sender Authentication, authenticate every domain that sends (Domain Authentication) with the CNAME records it gives.",
+        },
+        postmark: {
+          label: "Postmark",
+          username: "Server API Token",
+          usernameHint: "The Postmark server token, API Tokens tab. It is also the password.",
+          secret: "Server API Token",
+          secretHint: "The same token as the username. Encrypted at rest, never shown again.",
+          authenticate:
+            "in Sender Signatures, add every domain that sends and publish its DKIM and Return-Path records. SMTP sending has to be enabled on the Postmark server.",
+        },
+        mailjet: {
+          label: "Mailjet",
+          username: "API key",
+          usernameHint: "The public API key, under API Key Management.",
+          secret: "Secret key",
+          secretHint: "The secret key that goes with it. Encrypted at rest, never shown again.",
+          authenticate:
+            "in Account settings, Sending domains or addresses, add every domain that sends, then publish its DKIM key and run the check again: Mailjet does not check again on its own.",
+        },
+        "sparkpost-eu": {
+          label: "SparkPost (EU)",
+          username: "Username",
+          usernameHint: "Always SMTP_Injection, as is.",
+          secret: "API key",
+          secretHint: "An API key with the Send via SMTP permission. Encrypted at rest, never shown again.",
+          authenticate:
+            "in Configuration, Sending Domains, add every domain that sends and publish its DKIM record. EU and US accounts are separate.",
+        },
+        sparkpost: {
+          label: "SparkPost (US)",
+          username: "Username",
+          usernameHint: "Always SMTP_Injection, as is.",
+          secret: "API key",
+          secretHint: "An API key with the Send via SMTP permission. Encrypted at rest, never shown again.",
+          authenticate:
+            "in Configuration, Sending Domains, add every domain that sends and publish its DKIM record. EU and US accounts are separate.",
+        },
+        smtp2go: {
+          label: "SMTP2GO",
+          username: "SMTP user",
+          usernameHint: "Created in Sending, SMTP Users.",
+          secret: "SMTP password",
+          secretHint: "The password of that SMTP user. Encrypted at rest, never shown again.",
+          authenticate:
+            "in Sending, Verified Senders, Sender domains, add every domain that sends and publish the CNAME records it gives.",
+        },
+        "elastic-email": {
+          label: "Elastic Email",
+          username: "SMTP username",
+          usernameHint: "The address given when the SMTP credentials are created, under Settings, SMTP.",
+          secret: "SMTP password",
+          secretHint: "The password of those SMTP credentials. Encrypted at rest, never shown again.",
+          authenticate:
+            "in Settings, Domains, add every domain that sends and publish its SPF, DKIM and DMARC records until it is verified.",
+        },
+        mandrill: {
+          label: "Mandrill (Mailchimp)",
+          username: "SMTP username",
+          usernameHint: "The one shown in Mandrill, Settings, SMTP & API Info.",
+          secret: "API key",
+          secretHint: "A Mandrill API key. Encrypted at rest, never shown again.",
+          authenticate:
+            "in Settings, Domains, Sending Domains, add every domain that sends, verify it and publish its DKIM and SPF records.",
+        },
+        "google-workspace": {
+          label: "Google Workspace (SMTP relay)",
+          username: "Google Workspace address",
+          usernameHint: "The address of a user of the Google Workspace account.",
+          secret: "App password",
+          secretHint: "An app password of that user, which takes 2-Step Verification. Encrypted at rest, never shown again.",
+          authenticate:
+            "in the Admin console, Gmail, Routing, SMTP relay service, allow the senders of your domains and require SMTP authentication and TLS. Every domain that sends has to be a domain of the account.",
+        },
+        custom: {
+          label: "Other provider",
+          username: "Username",
+          usernameHint: "The account the provider gives for its SMTP relay.",
+          secret: "Key or password",
+          secretHint: "Encrypted at rest, never shown again.",
+          authenticate: "follow its documentation to authenticate every domain that sends.",
+        },
+      },
+      host: "Host",
+      port: "Port",
+      secretKept: "Key stored. Leave empty to keep it, or type a new key to replace it.",
+      spf: "Provider's SPF mechanism",
+      spfHint:
+        "What each domain's SPF must hold to authorize this relay, as the provider documents it, for instance include:spf.example.com.",
+      test: "Test the connection",
+      testHint: "Connects to the relay the way Postfix will, over TLS, then signs in. No message is sent.",
+      testOk: "The relay accepts this account, over TLS.",
+      testFailed: "The relay refuses the connection. Its answer:",
+      add: "Add a relay",
+      todoTitle: "What is left to do for relay mode to work",
+      todoAuthenticate:
+        "At each provider, authenticate every domain that sends, with the DNS records it gives you. A relay refuses the mail of a domain it has not verified.",
+      guide: "Provider's guide",
+      todoSpf:
+        "The SPF of every domain has to authorize every relay. Here is, read from the DNS, what each hosted domain publishes and what it has to publish instead:",
+      spfPlan: {
+        title: "Reading the domains' SPF…",
+        summary: "Domains ready: {ready} of {total}",
+        recheck: "Read the DNS again",
+        noMechanism: "Fill in the SPF mechanism of each relay to read the domains' SPF.",
+        noDomain: "No active domain is hosted on this server.",
+        failed: "Could not read it: {error}",
+        state: { ok: "In place", change: "To change", missing: "No SPF", multiple: "Several SPF" },
+        current: "Published today",
+        none: "No SPF record",
+        missingTerms: "Missing:",
+        replaceWith: "Publish instead:",
+        publish: "Publish:",
+        where: "As a TXT record at the root of {domain}, wherever its DNS is hosted.",
+        multipleHint: "The domain publishes several SPF records, which receivers treat as an error: keep only one, this one.",
+        keepsServer:
+          "The proposed record also keeps the server {host}: going back to local mode will need no DNS change. The DNS can take a few minutes to show a change.",
+        copy: "Copy the record",
+        copied: "Copied to the clipboard",
+      },
+      todoTracking:
+        "Turn off open and click tracking at {providers}: the provider would rewrite the links, which breaks the server's DKIM signature and looks like phishing.",
+      todoBrevoPlan:
+        "Brevo, free plan: 300 messages a day for the whole server, mailboxes and applications together. Brevo adds to every message an open-tracking pixel and an unsubscribe link, and turns plain-text messages into HTML. The server's DKIM signature no longer holds, but the one Brevo adds for the domain keeps DMARC passing. This tracking cannot be turned off in the account settings: only Brevo support can remove it.",
+      todoDeliverability:
+        "Once saved, run the Deliverability page of each domain again: it checks each relay's SPF and that each relay accepts its account.",
+      routeTitle: "What goes through the relays",
+      routeRelayed:
+        "The mail of the hosted domains to the outside, mailboxes and applications included. Users and applications change nothing: same SMTP server, same credentials. The provider sees all of this mail.",
+      routeDirect:
+        "Sent directly, from the server's address: bounces, and forwards whose sender is outside. A relay would refuse them, their domain not being verified with it.",
+      routeLocal: "Unchanged: mail between two mailboxes of the server, and everything received.",
+      mailPage: "The manager's own mail (invitations, codes, notifications) is set separately.",
+      hostInvalid: "Invalid host name, for instance smtp-relay.brevo.com.",
+      duplicate: "This relay is already in the list.",
+      portRange: "A whole number from 1 to 65535.",
+      port465: "Port 465 (implicit TLS) is not supported: use 587 or 2525, with STARTTLS.",
+      usernameInvalid: "Username required, with no space or colon.",
+      secretInvalid: "Invalid key: no space at either end, no control character, 512 characters at most.",
+      secretRequired: "Key required.",
+      secretDropped: "The host or the port changed: the stored key does not follow, type it in.",
+      spfInvalid: "An SPF mechanism: include:, a:, mx:, ip4:, ip6: or exists:, followed by its value.",
+    },
     status: {
       applied: "Applied by Postfix",
       appliedAt: "This version has been in force since {date}.",

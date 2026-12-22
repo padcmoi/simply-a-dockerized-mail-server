@@ -21,6 +21,7 @@ export function usePostfixConfig() {
   const hostname = ref("");
   const domains = ref<string[]>([]);
   const status = ref<PostfixApplyStatus | null>(null);
+  const outbound = usePostfixOutbound();
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const localPartError = computed(() =>
@@ -40,7 +41,7 @@ export function usePostfixConfig() {
       ? t("config.postfix.lifetimeRange")
       : undefined
   );
-  const valid = computed(() => !localPartError.value && !delayWarningError.value && !lifetimeError.value);
+  const valid = computed(() => !localPartError.value && !delayWarningError.value && !lifetimeError.value && outbound.valid.value);
 
   const sender = computed(() =>
     form.bounceSenderDomain ? `${form.bounceSenderLocal}@${form.bounceSenderDomain}` : `mailer-daemon@${hostname.value}`
@@ -72,6 +73,7 @@ export function usePostfixConfig() {
 
   function fill(data: PostfixSettingsView) {
     Object.assign(form, data.settings);
+    outbound.fill(data.outbound);
     hostname.value = data.hostname;
     domains.value = data.domains;
     status.value = data.status;
@@ -79,6 +81,7 @@ export function usePostfixConfig() {
 
   function resetDefaults() {
     Object.assign(form, DEFAULTS);
+    outbound.reset();
   }
 
   async function load() {
@@ -97,7 +100,7 @@ export function usePostfixConfig() {
     if (!valid.value) return;
     saving.value = true;
     try {
-      fill(await call<PostfixSettingsView>("/config/postfix", { method: "PUT", body: { ...form } }));
+      fill(await call<PostfixSettingsView>("/config/postfix", { method: "PUT", body: { ...form, outbound: outbound.body() } }));
       toast.add({ title: t("config.postfix.saved"), color: "success", icon: "i-lucide-check" });
       poll();
     } catch (err) {
@@ -113,6 +116,7 @@ export function usePostfixConfig() {
     saving,
     loaded,
     form,
+    outbound,
     hostname,
     domains,
     status,

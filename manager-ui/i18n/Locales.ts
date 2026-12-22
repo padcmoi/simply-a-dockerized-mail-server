@@ -1,3 +1,12 @@
+interface RelayProviderTexts {
+  label: string;
+  username: string;
+  usernameHint: string;
+  secret: string;
+  secretHint: string;
+  authenticate: string;
+}
+
 export interface Locales {
   app: {
     language: string;
@@ -51,6 +60,7 @@ export interface Locales {
     };
     postfix: {
       domainNotHosted: string;
+      relaySecretMissing: string;
     };
     protection: {
       locked: string;
@@ -313,6 +323,7 @@ export interface Locales {
       doneActive: string;
       doneValidated: string;
       useProvider: string;
+      serverRelayNote: string;
     };
     postfix: {
       cardTitle: string;
@@ -340,6 +351,91 @@ export interface Locales {
       saveFailed: string;
       loadFailed: string;
       reset: string;
+      outbound: {
+        title: string;
+        running: { local: string; relay: string; unknown: string; hint: string; notApplied: string };
+        local: string;
+        localHint: string;
+        relay: string;
+        relayHint: string;
+        kept: string;
+        forget: string;
+        orderHint: string;
+        relayTitle: string;
+        primary: string;
+        fallback: string;
+        moveUp: string;
+        moveDown: string;
+        remove: string;
+        providerLabel: string;
+        providers: {
+          brevo: RelayProviderTexts;
+          ses: RelayProviderTexts;
+          scaleway: RelayProviderTexts;
+          "mailgun-eu": RelayProviderTexts;
+          mailgun: RelayProviderTexts;
+          sendgrid: RelayProviderTexts;
+          postmark: RelayProviderTexts;
+          mailjet: RelayProviderTexts;
+          "sparkpost-eu": RelayProviderTexts;
+          sparkpost: RelayProviderTexts;
+          smtp2go: RelayProviderTexts;
+          "elastic-email": RelayProviderTexts;
+          mandrill: RelayProviderTexts;
+          "google-workspace": RelayProviderTexts;
+          custom: RelayProviderTexts;
+        };
+        host: string;
+        port: string;
+        secretKept: string;
+        spf: string;
+        spfHint: string;
+        test: string;
+        testHint: string;
+        testOk: string;
+        testFailed: string;
+        add: string;
+        todoTitle: string;
+        todoAuthenticate: string;
+        guide: string;
+        todoSpf: string;
+        spfPlan: {
+          title: string;
+          summary: string;
+          recheck: string;
+          noMechanism: string;
+          noDomain: string;
+          failed: string;
+          state: { ok: string; change: string; missing: string; multiple: string };
+          current: string;
+          none: string;
+          missingTerms: string;
+          replaceWith: string;
+          publish: string;
+          where: string;
+          multipleHint: string;
+          keepsServer: string;
+          copy: string;
+          copied: string;
+        };
+        todoTracking: string;
+        todoBrevoPlan: string;
+        todoDeliverability: string;
+        routeTitle: string;
+        routeRelayed: string;
+        routeDirect: string;
+        routeLocal: string;
+        mailPage: string;
+        hostInvalid: string;
+        duplicate: string;
+        portRange: string;
+        port465: string;
+        usernameInvalid: string;
+        secretInvalid: string;
+        secretRequired: string;
+        secretDropped: string;
+        spfInvalid: string;
+      };
       status: {
         applied: string;
         appliedAt: string;

@@ -58,6 +58,7 @@ export default {
   },
   postfix: {
     domainNotHosted: "{domain} is not an active domain hosted on this server",
+    relaySecretMissing: "No key is stored for the relay {host}: type it in",
   },
   protection: {
     locked: "This item is protected: it can be neither edited, nor deleted, nor given another owner",

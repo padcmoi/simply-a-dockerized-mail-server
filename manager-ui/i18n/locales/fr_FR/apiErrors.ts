@@ -58,6 +58,7 @@ export default {
   },
   postfix: {
     domainNotHosted: "{domain} n'est pas un domaine actif hébergé sur ce serveur",
+    relaySecretMissing: "Aucune clé n'est enregistrée pour le relais {host} : saisissez-la",
   },
   protection: {
     locked: "Cet élément est protégé : il ne peut être ni modifié, ni supprimé, ni changer de propriétaire",

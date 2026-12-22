@@ -82,6 +82,8 @@ export default {
     doneActive: "{provider} est validé et actif.",
     doneValidated: "{provider} est validé.",
     useProvider: "Utiliser ce fournisseur",
+    serverRelayNote:
+      "Cette page ne règle que les mails du manager. Pour faire passer tout le courrier du serveur par un relais :",
   },
   postfix: {
     cardTitle: "Postfix",
@@ -113,6 +115,232 @@ export default {
     saveFailed: "Échec de l'enregistrement",
     loadFailed: "Échec du chargement",
     reset: "Valeurs d'usine",
+    outbound: {
+      title: "Envoi sortant",
+      running: {
+        local: "Postfix : envoi local",
+        relay: "Postfix : par relais",
+        unknown: "Postfix : mode inconnu",
+        hint: "Le mode avec lequel Postfix envoie en ce moment, lu dans sa propre configuration.",
+        notApplied: "Choix pas encore appliqué",
+      },
+      local: "Local (par défaut)",
+      localHint:
+        "Postfix remet lui-même chaque mail au serveur du destinataire. L'adresse du serveur, son reverse DNS et sa réputation décident de la boîte de réception.",
+      relay: "Relais",
+      relayHint:
+        "Le courrier des domaines hébergés part par un service d'envoi réputé, Brevo par exemple. Utile quand l'adresse du serveur est neuve, mal notée ou sans reverse DNS propre.",
+      kept: "Relais enregistrés : {count}. Inutilisés en mode local, ils reprennent du service, clés comprises, au retour en mode relais.",
+      forget: "Oublier les relais",
+      orderHint:
+        "Les relais sont essayés dans l'ordre : le suivant ne sert que si le précédent ne répond pas. Un relais qui répond et refuse définitivement un mail ne passe pas la main : le mail revient à son expéditeur. Cinq relais au plus.",
+      relayTitle: "Relais {n}",
+      primary: "Principal",
+      fallback: "Secours",
+      moveUp: "Monter",
+      moveDown: "Descendre",
+      remove: "Retirer",
+      providerLabel: "Fournisseur",
+      providers: {
+        brevo: {
+          label: "Brevo",
+          username: "Connexion SMTP Brevo",
+          usernameHint: "La connexion affichée dans Brevo sous SMTP & API, onglet SMTP. Pas le nom de la clé.",
+          secret: "Clé SMTP",
+          secretHint:
+            "La valeur d'une clé SMTP de Brevo (SMTP & API, Clés SMTP), pas son nom. Chiffrée en base, jamais réaffichée.",
+          authenticate:
+            "dans Expéditeurs, domaines et IP dédiées, onglet Domaines, ajoutez et authentifiez chaque domaine qui envoie. Si le domaine publie déjà un DMARC, choisissez la configuration manuelle : l'automatique peut le remplacer.",
+        },
+        ses: {
+          label: "Amazon SES",
+          username: "Identifiant SMTP",
+          usernameHint: "Créé dans la console SES, SMTP settings, Create SMTP credentials.",
+          secret: "Mot de passe SMTP",
+          secretHint:
+            "Donné une seule fois à la création des identifiants SMTP, ce n'est pas la clé secrète IAM. Chiffré en base, jamais réaffiché.",
+          authenticate:
+            "dans la console SES, Identities, créez une identité par domaine qui envoie et publiez ses enregistrements DKIM. L'hôte doit être celui de la région du compte (email-smtp.eu-west-3.amazonaws.com pour Paris), et le compte doit sortir du bac à sable : sans cela, SES n'envoie qu'à des adresses vérifiées.",
+        },
+        scaleway: {
+          label: "Scaleway Transactional Email",
+          username: "ID du projet",
+          usernameHint: "L'identifiant du projet Scaleway, affiché dans ses paramètres.",
+          secret: "Clé secrète d'API",
+          secretHint: "La clé secrète d'une clé d'API qui a accès à Transactional Email. Chiffrée en base, jamais réaffichée.",
+          authenticate:
+            "dans la console, Transactional Email, ajoutez chaque domaine qui envoie, publiez les enregistrements SPF, DKIM et MX donnés, puis attendez qu'il soit vérifié.",
+        },
+        "mailgun-eu": {
+          label: "Mailgun (UE)",
+          username: "Identifiant SMTP",
+          usernameHint: "Créé pour le domaine dans Domain settings, SMTP credentials, par exemple postmaster{'@'}votre-domaine.",
+          secret: "Mot de passe SMTP",
+          secretHint: "Le mot de passe de cet identifiant SMTP. Chiffré en base, jamais réaffiché.",
+          authenticate:
+            "dans Sending, Domains, ajoutez chaque domaine qui envoie et publiez les enregistrements DNS donnés. Les comptes UE et US sont distincts : prenez la région où le domaine est créé.",
+        },
+        mailgun: {
+          label: "Mailgun (US)",
+          username: "Identifiant SMTP",
+          usernameHint: "Créé pour le domaine dans Domain settings, SMTP credentials, par exemple postmaster{'@'}votre-domaine.",
+          secret: "Mot de passe SMTP",
+          secretHint: "Le mot de passe de cet identifiant SMTP. Chiffré en base, jamais réaffiché.",
+          authenticate:
+            "dans Sending, Domains, ajoutez chaque domaine qui envoie et publiez les enregistrements DNS donnés. Les comptes UE et US sont distincts : prenez la région où le domaine est créé.",
+        },
+        sendgrid: {
+          label: "SendGrid (Twilio)",
+          username: "Identifiant",
+          usernameHint: "Toujours le mot apikey, tel quel.",
+          secret: "Clé d'API",
+          secretHint: "Une clé d'API SendGrid qui a le droit Mail Send. Chiffrée en base, jamais réaffichée.",
+          authenticate:
+            "dans Settings, Sender Authentication, authentifiez chaque domaine qui envoie (Domain Authentication) avec les CNAME donnés.",
+        },
+        postmark: {
+          label: "Postmark",
+          username: "Server API Token",
+          usernameHint: "Le jeton du serveur Postmark, onglet API Tokens. Il sert aussi de mot de passe.",
+          secret: "Server API Token",
+          secretHint: "Le même jeton que l'identifiant. Chiffré en base, jamais réaffiché.",
+          authenticate:
+            "dans Sender Signatures, ajoutez chaque domaine qui envoie et publiez ses enregistrements DKIM et Return-Path. L'envoi SMTP doit être activé sur le serveur Postmark.",
+        },
+        mailjet: {
+          label: "Mailjet",
+          username: "Clé d'API",
+          usernameHint: "La clé d'API publique, dans API Key Management.",
+          secret: "Clé secrète",
+          secretHint: "La clé secrète qui l'accompagne. Chiffrée en base, jamais réaffichée.",
+          authenticate:
+            "dans Account settings, Sending domains or addresses, ajoutez chaque domaine qui envoie, puis publiez sa clé DKIM et relancez la vérification : Mailjet ne revérifie pas seul.",
+        },
+        "sparkpost-eu": {
+          label: "SparkPost (UE)",
+          username: "Identifiant",
+          usernameHint: "Toujours SMTP_Injection, tel quel.",
+          secret: "Clé d'API",
+          secretHint: "Une clé d'API qui a le droit Send via SMTP. Chiffrée en base, jamais réaffichée.",
+          authenticate:
+            "dans Configuration, Sending Domains, ajoutez chaque domaine qui envoie et publiez son enregistrement DKIM. Les comptes UE et US sont distincts.",
+        },
+        sparkpost: {
+          label: "SparkPost (US)",
+          username: "Identifiant",
+          usernameHint: "Toujours SMTP_Injection, tel quel.",
+          secret: "Clé d'API",
+          secretHint: "Une clé d'API qui a le droit Send via SMTP. Chiffrée en base, jamais réaffichée.",
+          authenticate:
+            "dans Configuration, Sending Domains, ajoutez chaque domaine qui envoie et publiez son enregistrement DKIM. Les comptes UE et US sont distincts.",
+        },
+        smtp2go: {
+          label: "SMTP2GO",
+          username: "Utilisateur SMTP",
+          usernameHint: "Créé dans Sending, SMTP Users.",
+          secret: "Mot de passe SMTP",
+          secretHint: "Le mot de passe de cet utilisateur SMTP. Chiffré en base, jamais réaffiché.",
+          authenticate:
+            "dans Sending, Verified Senders, Sender domains, ajoutez chaque domaine qui envoie et publiez les CNAME donnés.",
+        },
+        "elastic-email": {
+          label: "Elastic Email",
+          username: "Identifiant SMTP",
+          usernameHint: "L'adresse donnée à la création des identifiants SMTP, dans Settings, SMTP.",
+          secret: "Mot de passe SMTP",
+          secretHint: "Le mot de passe de ces identifiants SMTP. Chiffré en base, jamais réaffiché.",
+          authenticate:
+            "dans Settings, Domains, ajoutez chaque domaine qui envoie et publiez ses enregistrements SPF, DKIM et DMARC jusqu'à ce qu'il soit vérifié.",
+        },
+        mandrill: {
+          label: "Mandrill (Mailchimp)",
+          username: "Identifiant SMTP",
+          usernameHint: "Celui affiché dans Mandrill, Settings, SMTP & API Info.",
+          secret: "Clé d'API",
+          secretHint: "Une clé d'API Mandrill. Chiffrée en base, jamais réaffichée.",
+          authenticate:
+            "dans Settings, Domains, Sending Domains, ajoutez chaque domaine qui envoie, vérifiez-le et publiez ses enregistrements DKIM et SPF.",
+        },
+        "google-workspace": {
+          label: "Google Workspace (relais SMTP)",
+          username: "Adresse Google Workspace",
+          usernameHint: "L'adresse d'un utilisateur du compte Google Workspace.",
+          secret: "Mot de passe d'application",
+          secretHint:
+            "Un mot de passe d'application de cet utilisateur, qui demande la validation en deux étapes. Chiffré en base, jamais réaffiché.",
+          authenticate:
+            "dans la console d'administration, Gmail, Routage, Service de relais SMTP, autorisez les expéditeurs de vos domaines et exigez l'authentification SMTP et le TLS. Chaque domaine qui envoie doit être un domaine du compte.",
+        },
+        custom: {
+          label: "Autre fournisseur",
+          username: "Identifiant",
+          usernameHint: "Le compte que le fournisseur donne pour son relais SMTP.",
+          secret: "Clé ou mot de passe",
+          secretHint: "Chiffré en base, jamais réaffiché.",
+          authenticate: "suivez sa documentation pour authentifier chaque domaine qui envoie.",
+        },
+      },
+      host: "Hôte",
+      port: "Port",
+      secretKept: "Clé enregistrée. Laisser vide pour la garder, ou saisir une nouvelle clé pour la remplacer.",
+      spf: "Mécanisme SPF du fournisseur",
+      spfHint:
+        "Ce que le SPF de chaque domaine doit contenir pour autoriser ce relais, tel que le fournisseur le documente, par exemple include:spf.exemple.com.",
+      test: "Tester la connexion",
+      testHint: "Se connecte au relais comme Postfix le fera, en TLS, puis s'authentifie. Aucun mail n'est envoyé.",
+      testOk: "Le relais accepte ce compte, en TLS.",
+      testFailed: "Le relais refuse la connexion. Sa réponse :",
+      add: "Ajouter un relais",
+      todoTitle: "Ce qu'il reste à faire pour que le mode relais fonctionne",
+      todoAuthenticate:
+        "Chez chaque fournisseur, authentifiez chaque domaine qui envoie, avec les enregistrements DNS qu'il vous donne. Un relais refuse le courrier d'un domaine qu'il n'a pas vérifié.",
+      guide: "Guide du fournisseur",
+      todoSpf:
+        "Le SPF de chaque domaine doit autoriser chaque relais. Voici, lu dans le DNS, ce que publie chaque domaine hébergé et ce qu'il doit publier à la place :",
+      spfPlan: {
+        title: "Lecture du SPF des domaines…",
+        summary: "Domaines prêts : {ready} sur {total}",
+        recheck: "Relire le DNS",
+        noMechanism: "Renseignez le mécanisme SPF de chaque relais pour lire le SPF des domaines.",
+        noDomain: "Aucun domaine actif n'est hébergé sur ce serveur.",
+        failed: "Lecture impossible : {error}",
+        state: { ok: "En place", change: "À modifier", missing: "Aucun SPF", multiple: "Plusieurs SPF" },
+        current: "Publié aujourd'hui",
+        none: "Aucun enregistrement SPF",
+        missingTerms: "Manque :",
+        replaceWith: "À publier à la place :",
+        publish: "À publier :",
+        where: "En TXT à la racine de {domain}, chez l'hébergeur de son DNS.",
+        multipleHint:
+          "Le domaine publie plusieurs enregistrements SPF, ce que les destinataires traitent comme une erreur : n'en gardez qu'un, celui-ci.",
+        keepsServer:
+          "L'enregistrement proposé garde aussi le serveur {host} : le retour en mode local ne demandera aucun changement DNS. Le DNS peut mettre quelques minutes à refléter une modification.",
+        copy: "Copier l'enregistrement",
+        copied: "Copié dans le presse-papiers",
+      },
+      todoTracking:
+        "Désactivez le suivi des ouvertures et des clics chez {providers} : le fournisseur réécrirait les liens, ce qui casse la signature DKIM du serveur et ressemble à de l'hameçonnage.",
+      todoBrevoPlan:
+        "Brevo, offre gratuite : 300 mails par jour pour tout le serveur, boîtes et applications réunies. Brevo ajoute à chaque mail un pixel de suivi des ouvertures et un lien de désinscription, et passe les mails texte en HTML. La signature DKIM du serveur ne tient plus, mais celle que Brevo pose au nom du domaine garde DMARC valide. Ce suivi ne se coupe pas dans les réglages du compte : seul le support Brevo peut le retirer.",
+      todoDeliverability:
+        "Une fois enregistré, relancez la page Délivrabilité de chaque domaine : elle vérifie le SPF de chaque relais et que chaque relais accepte son compte.",
+      routeTitle: "Ce qui passe par les relais",
+      routeRelayed:
+        "Le courrier des domaines hébergés vers l'extérieur, boîtes et applications comprises. Utilisateurs et applications ne changent rien : même serveur SMTP, mêmes identifiants. Le fournisseur voit passer tout ce courrier.",
+      routeDirect:
+        "Partent en direct, depuis l'adresse du serveur : les avis de non-remise et les redirections dont l'expéditeur est extérieur. Un relais les refuserait, leur domaine n'étant pas vérifié chez lui.",
+      routeLocal: "Ne changent pas : le courrier entre deux boîtes du serveur, et toute la réception.",
+      mailPage: "Les mails du manager lui-même (invitations, codes, notifications) se règlent à part.",
+      hostInvalid: "Nom d'hôte invalide, par exemple smtp-relay.brevo.com.",
+      duplicate: "Ce relais est déjà dans la liste.",
+      portRange: "Un nombre entier de 1 à 65535.",
+      port465: "Le port 465 (TLS direct) n'est pas pris en charge : utilisez 587 ou 2525, en STARTTLS.",
+      usernameInvalid: "Identifiant requis, sans espace ni deux-points.",
+      secretInvalid: "Clé invalide : sans espace au début ni à la fin, sans caractère de contrôle, 512 caractères au plus.",
+      secretRequired: "Clé requise.",
+      secretDropped: "L'hôte ou le port a changé : la clé enregistrée ne suit pas, saisissez-la.",
+      spfInvalid: "Un mécanisme SPF : include:, a:, mx:, ip4:, ip6: ou exists:, suivi de sa valeur.",
+    },
     status: {
       applied: "Appliqué par Postfix",
       appliedAt: "Version en place depuis le {date}.",

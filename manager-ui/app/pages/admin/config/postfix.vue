@@ -10,6 +10,7 @@ const {
   saving,
   loaded,
   form,
+  outbound,
   hostname,
   domains,
   status,
@@ -56,14 +57,17 @@ const domain = computed({
       <UButton icon="i-lucide-arrow-left" color="neutral" variant="ghost" to="/admin/config" size="sm">
         {{ t("config.backToConfig") }}
       </UButton>
-      <UButton icon="i-lucide-list-ordered" color="neutral" variant="outline" to="/admin/postfix" size="sm">
-        {{ t("config.postfix.queueLink") }}
-      </UButton>
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <PostfixRunningMode v-if="loaded" :running="status?.outboundMode ?? null" :chosen="outbound.mode.value" />
+        <UButton icon="i-lucide-list-ordered" color="neutral" variant="outline" to="/admin/postfix" size="sm">
+          {{ t("config.postfix.queueLink") }}
+        </UButton>
+      </div>
     </div>
 
     <div v-if="!loaded" class="space-y-4">
       <USkeleton class="h-16 w-full" />
-      <USkeleton v-for="i in 2" :key="i" class="h-64 w-full" />
+      <USkeleton v-for="i in 3" :key="i" class="h-64 w-full" />
     </div>
 
     <template v-else>
@@ -125,6 +129,8 @@ const domain = computed({
           </UFormField>
         </div>
       </UCard>
+
+      <PostfixOutboundCard :outbound="outbound" :running="status?.outboundMode ?? null" />
 
       <div class="flex justify-end gap-2">
         <UButton icon="i-lucide-rotate-ccw" color="neutral" variant="outline" @click="resetDefaults">
