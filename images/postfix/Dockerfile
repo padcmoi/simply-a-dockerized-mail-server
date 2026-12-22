@@ -11,6 +11,7 @@ RUN apk add --no-cache \
       postfix-pcre \
       postfix-policyd-spf-perl \
       cyrus-sasl \
+      cyrus-sasl-login \
       tini \
       tzdata \
     && rm -rf /var/cache/apk/*

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - yyyy-mm-dd
+
+### Added
+
+- feat(postfix): the Postfix image takes the outbound relays from the settings the manager writes, so the mail whose sender is an active hosted domain leaves through them in order, over STARTTLS with their accounts, where it always went straight to the recipient's server, which stays the default local mode; bounces and messages forwarded from outside senders keep leaving directly, since a relay refuses a domain it has not verified, and its status tells the outbound mode it runs with, read from its own configuration (22-12-2026)
+
 ## [2.0.1] - 2026-12-11
 
 ### Fixed
