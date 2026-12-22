@@ -33,7 +33,8 @@ this app is down. Nothing here is in the delivery path.
    Postfix queue, Sieve blocklist, API tokens, and Supervision (the machine's
    own CPU, load, memory and network).
 10. [configuration.md](configuration.md) -- the root-only Configuration area:
-    outbound mail provider, email cadence, the public interface address, and the
+    the manager's mail provider, how the server's own mail leaves (locally or
+    through relays), email cadence, the public interface address, and the
     machine-history retention.
 11. [branding.md](branding.md) -- the icon, the logo and the favicon a company
     shows in place of the manager's own: three SVG files kept in the volumes

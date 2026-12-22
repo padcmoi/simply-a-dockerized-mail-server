@@ -119,6 +119,12 @@ roundcube / IMAP client
                                 actually sees the bounce.
 ```
 
+In relay mode (since 2.1, **Configuration > Postfix > Outbound mail**), the last
+leg changes for mail whose sender is an active hosted domain: postfix hands it
+to the configured relays, in order, over TLS with SASL credentials, instead of
+the recipient's MX. Bounces and forwards from outside senders keep going out
+directly. See [manager/configuration.md](../manager/configuration.md).
+
 ### Sieve-driven outbound side effects
 
 - **Reject sieve** (`SieveRejectSenders` table consumed by postfix at

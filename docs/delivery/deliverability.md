@@ -12,6 +12,16 @@ The manager runs most of these checks for you, per domain, under
 **Domain > Deliverability** (`/admin/domains/<domain>/deliverability`). What
 follows is what each check means and what to do when it is red.
 
+In relay mode (**Configuration > Postfix > Outbound mail**, see
+[configuration.md](../manager/configuration.md)), the mail of the domain leaves
+from the relays' servers, and the server's own address only sends the bounces.
+The page then counts the checks of that address (1.2 to 1.4, 2.3, the
+blocklists, dnswl and the neighbourhood) as passed, each with a note saying why,
+since they no longer decide where the domain's mail lands, and
+adds two rows per relay: its SPF mechanism is in the domain's SPF, and it
+accepts its account over TLS. A report produced before the mode or the relays
+changed says so.
+
 ---
 
 ## 1. Network and server identity
@@ -266,10 +276,12 @@ Three honest ways out, in order of effect:
 
 1. **Relay outbound mail through a reputable smarthost.** Your provider's relay,
    or Brevo, Mailgun, Postmark, SES. You keep your domain, your DKIM signature
-   and your identity; you borrow nothing but the IP reputation. In Postfix it is
-   a `relayhost` plus SASL credentials, an `include:` in your SPF, and inbound
-   mail stays with you. This is the only lever that reliably changes the outcome
-   once everything else is done.
+   and your identity; you borrow nothing but the IP reputation. Since 2.1 it is
+   built in: **Configuration > Postfix > Outbound mail**, relay mode, one to five
+   relays tried in order, then the provider's `include:` in each domain's SPF
+   and the domain authenticated at the provider. Inbound mail stays with you.
+   This is the only lever that reliably changes the outcome once everything else
+   is done.
 2. **Ask the provider for a different IP.** Free to try, but a lottery: you often
    land in the same pool. Worth it only when Postmaster Tools shows genuinely bad
    IP reputation rather than "no data".

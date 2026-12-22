@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - feat(spf): in relay mode the SPF record proposed for a domain adds each relay's mechanism, and the domain page tells relay by relay whether the published record holds it (22-12-2026)
 - feat(deliverability): in relay mode the deliverability report counts the checks of the server's own sending address as passed, since that address no longer sends the domain's mail, adds for each relay a check of its SPF mechanism and of its account, and says when the mode or the relays changed since it was produced (22-12-2026)
 
+### Changed
+
+- docs(manager): the configuration, deliverability, DNS and mail flow pages describe the relay mode: what goes through the relays, where their keys live, what is left to do after the switch and the SPF record it needs (22-12-2026)
+
 ## [2.0.1] - 2026-12-11
 
 ### Fixed

@@ -1,6 +1,7 @@
 # Configuration (root only)
 
 Server-wide settings that belong to nobody's domain: how the manager sends mail,
+how the server's own mail leaves (directly or through relays),
 when it sends notification mail, its own public address, and how long it keeps
 the machine's recorded figures. The whole area is
 **root only**. The API routes under `/config/**` are guarded by
@@ -14,7 +15,7 @@ cards, one per area below.
 
 ## Where it is stored
 
-Two tables, both read-only to everything but this area:
+Three tables, all read-only to everything but this area:
 
 - `mail_settings` -- one row per provider (Brevo, SMTP), one of them marked
   active. Holds the host, port, credentials and the verified sender.
@@ -73,6 +74,157 @@ configured provider therefore renders **read-only** (a description list plus a
 **Modifier** button) and the password shows as a fixed dotted placeholder, which
 is decorative, not the real value. Editing swaps in the inputs with **Valider**
 and **Annuler**; leaving the password blank on save keeps the stored one.
+
+- `postfix_relays` -- the outbound relays of the Postfix page, one row per
+  relay with its `position`, and its key sealed in `secret_cipher`.
+
+## Postfix: how the server's mail leaves
+
+[`/admin/config/postfix`](../../manager-ui/app/pages/admin/config/postfix/[[tab]].vue),
+driven by [`usePostfixConfig`](../../manager-ui/app/composables/usePostfixConfig.ts)
+and [`usePostfixOutbound`](../../manager-ui/app/composables/usePostfixOutbound.ts).
+Mail sending above only concerns the manager's own mail. This page concerns
+everything the server sends: the hosted mailboxes, the applications that send
+through it, the bounces. It holds three routed tabs, saved together as one
+version by the button under them:
+
+| Tab           | Route                             | Holds                                                          |
+| ------------- | --------------------------------- | -------------------------------------------------------------- |
+| Bounces       | `/admin/config/postfix` (default) | the sender of the delivery notices                             |
+| Queue         | `/admin/config/postfix/queue`     | when a sender is warned of a delay, when a message is given up |
+| Outbound mail | `/admin/config/postfix/outbound`  | local delivery or relays                                       |
+
+Switching tab keeps what was typed in the others (the page is one instance for
+the three routes), and a tab whose fields hold an error carries a warning badge,
+since the save button covers the three. Any other segment is a 404.
+
+### Outbound mail: local or relay
+
+- **Local**, the default and the only mode before 2.1. Postfix hands every
+  message to the recipient's own server, from the server's address. Its reverse
+  DNS, its HELO name and its reputation decide where the mail lands (see
+  [deliverability.md](../delivery/deliverability.md)).
+- **Relay**, since 2.1. The mail of the hosted domains leaves through one to five
+  outside relays, tried in order: the next one only serves when the one before
+  it does not answer. A relay that answers and permanently refuses a message
+  does not pass it on, the message returns to its sender. This is the answer
+  when the server's address is new, poorly rated, or has a generic reverse DNS.
+
+What goes where in relay mode:
+
+| Mail                                                 | Route                                 |
+| ---------------------------------------------------- | ------------------------------------- |
+| sender is an active hosted domain, recipient outside | the relays, in order                  |
+| bounce (empty sender)                                | direct, from the server's address     |
+| forward of a message whose sender is outside         | direct, a relay would refuse it       |
+| between two mailboxes of the server                  | local delivery, unchanged             |
+| received mail                                        | unchanged, the relays receive nothing |
+
+Users and applications change nothing: same SMTP server, same credentials. The
+relay's provider sees all the mail it carries, personal mailboxes included.
+
+The badge at the top of the page, next to the queue link and so seen on landing
+whatever the tab, and again in the card's header, is the mode Postfix runs with
+right now, not the one ticked in the form: blue for local, orange for relays, grey while Postfix has
+not told it. The watcher reads it from Postfix's own `main.cf` each time it
+writes its status, so a refused or rolled back version shows what really stayed
+in force; the API answers it as `status.outboundMode`. While the form holds
+another mode, a note beside the badge says the choice is not applied yet.
+
+Each relay has a provider, a host, a port, a username, a key, and the SPF
+mechanism the provider documents. Choosing a provider fills in its host, port
+and mechanism, and the username when the provider fixes it for every account;
+every field stays editable (the SES host has to match the account's region).
+The labels and hints of the username and key fields follow the provider.
+
+| Provider                     | Host                                 | Port | SPF mechanism                   | Username         |
+| ---------------------------- | ------------------------------------ | ---- | ------------------------------- | ---------------- |
+| Brevo                        | `smtp-relay.brevo.com`               | 587  | `include:spf.brevo.com`         | SMTP login       |
+| Amazon SES                   | `email-smtp.eu-west-3.amazonaws.com` | 587  | `include:amazonses.com`         | SMTP credentials |
+| Scaleway Transactional Email | `smtp.tem.scaleway.com`              | 587  | `include:_spf.tem.scaleway.com` | project ID       |
+| Mailgun (EU)                 | `smtp.eu.mailgun.org`                | 587  | `include:eu.mailgun.org`        | SMTP credentials |
+| Mailgun (US)                 | `smtp.mailgun.org`                   | 587  | `include:mailgun.org`           | SMTP credentials |
+| SendGrid                     | `smtp.sendgrid.net`                  | 587  | `include:sendgrid.net`          | `apikey`         |
+| Postmark                     | `smtp.postmarkapp.com`               | 587  | `include:spf.mtasv.net`         | server token     |
+| Mailjet                      | `in-v3.mailjet.com`                  | 587  | `include:spf.mailjet.com`       | API key          |
+| SparkPost (EU)               | `smtp.eu.sparkpostmail.com`          | 587  | `include:eu.sparkpostmail.com`  | `SMTP_Injection` |
+| SparkPost (US)               | `smtp.sparkpostmail.com`             | 587  | `include:sparkpostmail.com`     | `SMTP_Injection` |
+| SMTP2GO                      | `mail.smtp2go.com`                   | 587  | `include:spf.smtp2go.com`       | SMTP user        |
+| Elastic Email                | `smtp.elasticemail.com`              | 2525 | `include:_spf.elasticemail.com` | SMTP credentials |
+| Mandrill                     | `smtp.mandrillapp.com`               | 587  | `include:spf.mandrillapp.com`   | SMTP username    |
+| Google Workspace relay       | `smtp-relay.gmail.com`               | 587  | `include:_spf.google.com`       | user address     |
+| Other provider               | typed in                             | 587  | typed in                        | typed in         |
+
+The presets live in
+[`postfixRelay.ts`](../../manager-ui/app/utils/postfixRelay.ts), with the link
+to each provider's own guide for authenticating a domain; the API keeps the list
+of provider ids in `RELAY_PROVIDERS`
+([`postfix-settings.validation.ts`](../../manager-api/src/core/postfix/postfix-settings.validation.ts)),
+an enum of `postfix_relays.provider`. TLS is required (STARTTLS);
+port 465 is refused, because postfix sets implicit TLS per transport and not per
+relay, and every provider offering 465 also offers 587 or 2525. **Test the
+connection** (`POST /config/postfix/relay-test`) signs in the way postfix will,
+over TLS, and sends nothing; with no key typed it uses the stored one.
+
+### The relay keys
+
+- Stored sealed in `postfix_relays.secret_cipher` (AES-256-GCM, keyed by
+  `MANAGER_API_TOKEN_PEPPER`). `GET /config/postfix` answers `hasSecret`, never
+  the key, and the activity journal names the relays by `host:port` only.
+- A stored key follows its relay only while the host and the port stay the
+  same: changed, the key must be typed again, rather than be handed to another
+  server.
+- Written for postfix in `relay-credentials.json`, next to `settings.json` and
+  readable by its owner only, in relay mode only. Postfix copies them into an
+  `lmdb` SASL table in mode 0600, removed when the server goes back to local.
+- Going back to local keeps the relays and their keys for a later return;
+  **Forget the relays** deletes them at the next save.
+
+### What is left to do after switching
+
+The card lists it, because the switch alone does not make mail arrive:
+
+1. At each provider, authenticate every domain that sends, with the DNS records
+   the provider gives. A relay refuses the mail of a domain it has not verified.
+   The card names, provider by provider, where this is done in its console and
+   what it requires (leaving the SES sandbox, enabling SMTP on the Postmark
+   server, the SMTP relay service of the Google Workspace console...), with a
+   link to the provider's own guide.
+2. Publish an SPF record that grants every relay. The card reads, from the DNS,
+   the SPF record of every active hosted domain
+   (`POST /config/postfix/relay-spf`, with the mechanisms typed in the form,
+   saved or not) and gives for each one its state (in place, to change, none,
+   several), what it publishes today, the mechanisms missing, and the record to
+   publish instead, ready to copy. The proposed record keeps the server's own
+   `mx` and addresses, so going back to local mode needs no DNS change, and keeps
+   the third-party terms already there. It reads again when a mechanism changes,
+   and on **Read the DNS again**. The domain's Administration page says the
+   same, relay by relay, for one domain.
+3. Turn off open and click tracking at the providers that offer it, which
+   rewrites the links and breaks the server's DKIM signature. Brevo is not in
+   that list, since its account settings cannot turn it off.
+4. Brevo, free plan: 300 messages a day for the whole server. Brevo adds to every
+   message an open-tracking pixel and a one-click unsubscribe link, and turns
+   plain-text messages into HTML. The server's DKIM signature then fails, and
+   DMARC passes on the signature Brevo adds for the domain once it is
+   authenticated there. Only Brevo support can remove that tracking.
+5. Run the Deliverability page of each domain again: in relay mode it checks each
+   relay's SPF and that each relay accepts its account.
+
+### How it is applied
+
+The same path as the other Postfix settings. `PUT /config/postfix` stores the
+version, then writes `relay-credentials.json` and `settings.json` (mode and
+relays, never a key) in `/var/lib/postfix-managed/settings`. The `outbound`
+field is optional, so a client written for 2.0 keeps working. In the postfix
+container,
+[`settings-watcher.sh`](../../images/postfix/settings-watcher.sh) validates
+both files, then in relay mode sets `sender_dependent_default_transport_maps` (a
+lookup on the domains table that answers the relay list, so a domain added later
+is relayed without a new version), `smtp_sasl_password_maps` and
+`smtp_tls_policy_maps` (`encrypt` per relay). It runs `postfix check`, reloads,
+and reports the version it applied: that is the **Applied by Postfix** banner. A
+refused version leaves the previous one in place.
 
 ## Email cadence
 
