@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - docs(manager): the configuration, deliverability, DNS and mail flow pages describe the relay mode: what goes through the relays, where their keys live, what is left to do after the switch and the SPF record it needs (22-12-2026)
+- feat(dmarc): the DMARC report settings show the send hour, the retention, the report inboxes and the copy of the mail read only while sending the aggregate reports is on (22-12-2026)
 
 ### Fixed
 

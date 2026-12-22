@@ -60,37 +60,43 @@ async function save() {
         <USwitch v-model="form.sendingEnabled" />
       </UFormField>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <UFormField :label="t('dmarc.settings.hour')" name="reportHour" :description="t('dmarc.settings.hourHint')">
-          <USelect v-model="form.reportHour" :items="hours" class="w-full" />
+      <template v-if="form.sendingEnabled">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <UFormField :label="t('dmarc.settings.hour')" name="reportHour" :description="t('dmarc.settings.hourHint')">
+            <USelect v-model="form.reportHour" :items="hours" class="w-full" />
+          </UFormField>
+
+          <UFormField
+            :label="t('dmarc.settings.retention')"
+            name="retentionDays"
+            :description="t('dmarc.settings.retentionHint')"
+          >
+            <UInput v-model.number="form.retentionDays" type="number" :min="7" :max="3650" class="w-full" />
+          </UFormField>
+        </div>
+
+        <UFormField :label="t('dmarc.settings.inboxes')" name="inboxes" :description="t('dmarc.settings.inboxesHint')">
+          <USelectMenu
+            v-model="form.inboxes"
+            :items="addresses"
+            multiple
+            icon="i-lucide-mailbox"
+            :placeholder="t('dmarc.settings.inboxesPlaceholder')"
+            class="w-full"
+          />
         </UFormField>
 
-        <UFormField :label="t('dmarc.settings.retention')" name="retentionDays" :description="t('dmarc.settings.retentionHint')">
-          <UInput v-model.number="form.retentionDays" type="number" :min="7" :max="3650" class="w-full" />
+        <UFormField :label="t('dmarc.settings.copyTo')" name="copyTo" :description="t('dmarc.settings.copyToHint')">
+          <USelectMenu
+            v-model="copyTo"
+            :items="copyTargets"
+            clear
+            icon="i-lucide-copy"
+            :placeholder="t('dmarc.settings.copyToPlaceholder')"
+            class="w-full"
+          />
         </UFormField>
-      </div>
-
-      <UFormField :label="t('dmarc.settings.inboxes')" name="inboxes" :description="t('dmarc.settings.inboxesHint')">
-        <USelectMenu
-          v-model="form.inboxes"
-          :items="addresses"
-          multiple
-          icon="i-lucide-mailbox"
-          :placeholder="t('dmarc.settings.inboxesPlaceholder')"
-          class="w-full"
-        />
-      </UFormField>
-
-      <UFormField :label="t('dmarc.settings.copyTo')" name="copyTo" :description="t('dmarc.settings.copyToHint')">
-        <USelectMenu
-          v-model="copyTo"
-          :items="copyTargets"
-          clear
-          icon="i-lucide-copy"
-          :placeholder="t('dmarc.settings.copyToPlaceholder')"
-          class="w-full"
-        />
-      </UFormField>
+      </template>
 
       <div class="flex justify-end">
         <UButton icon="i-lucide-check" color="primary" :loading="saving" :disabled="!valid" @click="save">
