@@ -2709,7 +2709,7 @@ export interface Locales {
     };
     outgoingStatus: { sent: string; failed: string; skipped: string };
     inboxStatus: { imported: string; duplicate: string; "not-a-report": string; failed: string };
-    reason: { "too-large": string; "not-authorized": string; "relay-mode": string };
+    reason: { "too-large": string; "not-authorized": string };
     verdict: { pass: string; fail: string };
     disposition: { none: string; quarantine: string; reject: string };
     settings: {

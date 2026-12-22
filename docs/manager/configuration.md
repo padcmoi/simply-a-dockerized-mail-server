@@ -129,12 +129,11 @@ mailbox of a hosted domain, so in relay mode through the relays, where each one
 counts against their quota: one message per reported domain and per day. They
 tell other domains what this server received from them and do nothing for the
 delivery of its own mail. Under the explanation of the relay order, the switch
-**Send the DMARC reports through the relays**, off by default, decides: off,
-no report goes out while the server sends through relays, and the sent reports
-page records each one as skipped for `relay-mode`, which can be sent again from
-there once the switch is on. In local mode the switch plays no part, and in
-either mode nothing goes out unless sending is on in the DMARC report settings.
-The API takes it as `outbound.dmarcReports`.
+**Send the DMARC aggregate reports** is the very switch **Send the aggregate
+reports** of the DMARC report settings, one setting shown in both places, so
+that the quota they cost is decided where the relays are. Changing it from here
+makes no new Postfix version. The API reads and takes it as
+`outbound.dmarcReports`, the same value as `sendingEnabled` of `/dmarc/settings`.
 
 The badge at the top of the page, next to the queue link and so seen on landing
 whatever the tab, and again in the card's header, is the mode Postfix runs with

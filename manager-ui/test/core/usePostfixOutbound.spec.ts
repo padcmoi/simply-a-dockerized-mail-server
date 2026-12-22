@@ -172,7 +172,7 @@ describe("usePostfixOutbound", () => {
     expect(outbound.body()).toEqual({ mode: "local", relays: [], dmarcReports: false });
   });
 
-  it("sends the DMARC reports choice in both modes, and goes back to keeping them off the relays on reset", () => {
+  it("sends back the DMARC sending switch in both modes, and leaves it alone on reset, a DMARC setting", () => {
     const outbound = usePostfixOutbound();
     outbound.fill({ mode: "relay", relays: [STORED], dmarcReports: true });
     expect(outbound.dmarcReports.value).toBe(true);
@@ -180,8 +180,8 @@ describe("usePostfixOutbound", () => {
     outbound.setMode("local");
     expect(outbound.body()).toMatchObject({ mode: "local", dmarcReports: true });
     outbound.reset();
-    expect(outbound.dmarcReports.value).toBe(false);
-    expect(outbound.body()).toMatchObject({ mode: "local", dmarcReports: false });
+    expect(outbound.mode.value).toBe("local");
+    expect(outbound.body()).toMatchObject({ mode: "local", dmarcReports: true });
   });
 
   it("tests a relay with its stored key, and shows the verdict only for the values tested", async () => {

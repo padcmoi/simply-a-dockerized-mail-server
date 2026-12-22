@@ -80,7 +80,15 @@ describe("PostfixSettingsService, outbound delivery", () => {
     const module = await Test.createTestingModule({
       providers: [
         PostfixSettingsService,
-        { provide: getRepositoryToken(AppSetting), useValue: { find: vi.fn(async () => [...rows.values()]) } },
+        {
+          provide: getRepositoryToken(AppSetting),
+          useValue: {
+            find: vi.fn(async () => [...rows.values()]),
+            upsert: vi.fn(async (next: AppSetting[]) => {
+              for (const row of next) rows.set(row.key, Object.assign(new AppSetting(), row));
+            }),
+          },
+        },
         { provide: getRepositoryToken(VirtualDomain), useValue: { find: vi.fn(async () => [{ domain: "example.com" }]) } },
         {
           provide: getRepositoryToken(PostfixRelay),
@@ -192,25 +200,28 @@ describe("PostfixSettingsService, outbound delivery", () => {
     expect(view.outbound).toMatchObject({ mode: "local", relays: [{ id, hasSecret: true }] });
   });
 
-  it("keeps the DMARC reports off the relays until asked, a choice kept when a client leaves it out and never handed to postfix", async () => {
-    expect(await svc.sendsDmarcReports()).toBe(true);
-    const first = await svc.update({ ...BASE, outbound: { mode: "relay", relays: [{ ...RELAY, secret: KEY }] } });
-    const id = first.view.outbound.relays[0]?.id;
-    expect(first.view.outbound.dmarcReports).toBe(false);
-    expect(await svc.sendsDmarcReports()).toBe(false);
+  it("shows and writes the DMARC report settings' own sending switch, without a new Postfix version", async () => {
+    rows.set("dmarc_sending_enabled", setting("dmarc_sending_enabled", "true"));
+    expect((await svc.get()).outbound.dmarcReports).toBe(true);
 
-    const allowed = await svc.update({ ...BASE, outbound: { mode: "relay", relays: [{ ...RELAY, id }], dmarcReports: true } });
-    expect(allowed.changed).toEqual(["outbound"]);
-    expect(rows.get("postfix_outbound_dmarc_reports")?.value).toBe("true");
+    const first = await svc.update({
+      ...BASE,
+      outbound: { mode: "relay", relays: [{ ...RELAY, secret: KEY }], dmarcReports: false },
+    });
+    const id = first.view.outbound.relays[0]?.id;
+    expect(first.changed).toEqual(["outbound", "dmarcReports"]);
+    expect(rows.get("dmarc_sending_enabled")?.value).toBe("false");
     expect(written("settings.json")?.content).not.toHaveProperty("dmarcReports");
-    expect(await svc.sendsDmarcReports()).toBe(true);
+    expect(first.view.version).toBe(1);
+
+    const only = await svc.update({ ...BASE, outbound: { mode: "relay", relays: [{ ...RELAY, id }], dmarcReports: true } });
+    expect(only.changed).toEqual(["dmarcReports"]);
+    expect(only.view.version).toBe(1);
+    expect(only.view.outbound.dmarcReports).toBe(true);
 
     const kept = await svc.update({ ...BASE, outbound: { mode: "relay", relays: [{ ...RELAY, id }] } });
     expect(kept.changed).toEqual([]);
-    expect(kept.view.outbound.dmarcReports).toBe(true);
-
-    await svc.update({ ...BASE, outbound: { mode: "local", relays: [{ ...RELAY, id }], dmarcReports: false } });
-    expect(await svc.sendsDmarcReports()).toBe(true);
+    expect(rows.get("dmarc_sending_enabled")?.value).toBe("true");
   });
 
   it("reads a relay mode left without any relay, or an unknown mode, as local", async () => {

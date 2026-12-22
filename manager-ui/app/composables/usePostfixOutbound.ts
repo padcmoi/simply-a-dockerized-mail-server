@@ -146,7 +146,6 @@ export function usePostfixOutbound() {
 
   function reset() {
     mode.value = "local";
-    dmarcReports.value = false;
   }
 
   function body() {

@@ -116,7 +116,6 @@ export default {
   reason: {
     "too-large": "Plus grand que la limite fixée par le destinataire",
     "not-authorized": "Destinataire d'un autre domaine qui n'autorise pas ces rapports",
-    "relay-mode": "Mode relais : les rapports ne sont pas autorisés à passer par les relais (Postfix, Envoi sortant)",
   },
   verdict: { pass: "Conforme", fail: "Échec" },
   disposition: { none: "Aucun", quarantine: "Quarantaine", reject: "Rejet" },

@@ -50,6 +50,7 @@ export class PostfixConfigController {
           ...view.settings,
           outboundMode: view.outbound.mode,
           relays: view.outbound.relays.map((relay) => `${relay.host}:${relay.port}`),
+          dmarcReports: view.outbound.dmarcReports,
         },
       });
     }

@@ -70,8 +70,9 @@ export const UpdatePostfixConfigDocs = () =>
         "without spaces or colon, a `secret` (its key or password) and the `spf` mechanism its provider asks the domains to publish. " +
         "Send back the `id` of a stored relay without `secret` to keep its key; a relay that moves to another host or port needs its key " +
         "again. Only mail whose sender is a hosted domain goes through the relays; bounces and messages forwarded from an outside sender " +
-        "keep going out directly. `dmarcReports`, optional and kept when absent, says whether in relay mode the DMARC aggregate reports " +
-        "go out through the relays, each one counting against their quota; when false they are recorded as skipped. " +
+        "keep going out directly. `dmarcReports`, optional and kept when absent, is the switch of the DMARC report settings that sends " +
+        "the aggregate reports (`sendingEnabled` of `/dmarc/settings`), shown again here since in relay mode each report goes out " +
+        "through the relays and counts against their quota; changing it alone makes no new Postfix version. " +
         "Postfix revalidates the whole set, applies it all or nothing and reloads without dropping a connection. " +
         "Recorded in the activity journal when something changed, the relays by their server only.",
     }),

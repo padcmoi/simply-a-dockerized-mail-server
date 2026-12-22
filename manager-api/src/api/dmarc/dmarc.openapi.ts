@@ -145,8 +145,7 @@ export const DmarcOutgoingDocs = () =>
       summary: "The aggregate reports this server sent to the domains it received mail from",
       description:
         "One row per report and recipient. `reporterDomain` is the hosted domain that received the mail and sent the report, from its dmarc_reports mailbox. `skipped` carries its reason: `too-large` when the recipient's size limit was below the report, " +
-        "`not-authorized` when the recipient sits in another domain that does not publish the `_report._dmarc` record authorizing it, " +
-        "`relay-mode` when the server sends through relays and the Postfix settings do not let the reports go out through them (`outbound.dmarcReports`).",
+        "`not-authorized` when the recipient sits in another domain that does not publish the `_report._dmarc` record authorizing it.",
     }),
     ApiResponse({
       status: 200,

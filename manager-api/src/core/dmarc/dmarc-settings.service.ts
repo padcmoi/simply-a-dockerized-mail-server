@@ -4,8 +4,11 @@ import { In, Repository } from "typeorm";
 import { AppSetting, type AppSettingType } from "../entities/app-setting.entity";
 import type { DmarcSettingsView } from "./dmarc.types";
 
+// Also written from the Postfix settings, whose outbound tab shows this switch again for relay mode.
+export const DMARC_SENDING_KEY = "dmarc_sending_enabled";
+
 const KEYS: Record<keyof DmarcSettingsView, { key: string; type: AppSettingType }> = {
-  sendingEnabled: { key: "dmarc_sending_enabled", type: "boolean" },
+  sendingEnabled: { key: DMARC_SENDING_KEY, type: "boolean" },
   reportHour: { key: "dmarc_report_hour", type: "number" },
   inboxes: { key: "dmarc_inboxes", type: "string" },
   retentionDays: { key: "dmarc_retention_days", type: "number" },

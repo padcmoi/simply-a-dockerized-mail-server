@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - fix(postfix): when every container restarts at once, Postfix read the hosted domains before MariaDB answered, took the failed lookup for a domain that is not hosted and refused the saved settings, so it kept sending in local mode until the next save; a lookup that fails is now tried again every five seconds until MariaDB answers (22-12-2026)
+- fix(dmarc): the DMARC switch of the Outbound mail tab is now the very switch of the DMARC report settings that sends the aggregate reports, where it was a second setting that could say the opposite; changing it from the Postfix page makes no new Postfix version, and no report is recorded as skipped for relay mode any more (22-12-2026)
 
 ## [2.0.1] - 2026-12-11
 

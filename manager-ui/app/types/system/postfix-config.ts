@@ -47,7 +47,7 @@ export interface RelayView {
 export interface OutboundView {
   mode: OutboundMode;
   relays: RelayView[];
-  // In relay mode: whether the DMARC aggregate reports go out through the relays.
+  // The DMARC report settings' switch that sends the aggregate reports, shown again for relay mode.
   dmarcReports: boolean;
 }
 

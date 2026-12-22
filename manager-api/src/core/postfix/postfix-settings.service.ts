@@ -6,6 +6,7 @@ import { join } from "path";
 import { In, Repository } from "typeorm";
 import { decryptSecret, encryptSecret } from "../auth/api-token/api-token.cipher";
 import { ApiError } from "../common/api-error";
+import { DMARC_SENDING_KEY } from "../dmarc/dmarc-settings.service";
 import { AppSetting, type AppSettingType } from "../entities/app-setting.entity";
 import { PostfixRelay } from "../entities/postfix-relay.entity";
 import { VirtualDomain } from "../entities/virtual-domain.entity";
@@ -46,7 +47,7 @@ export interface RelayView {
 export interface OutboundView {
   mode: OutboundMode;
   relays: RelayView[];
-  // In relay mode, whether the DMARC aggregate reports go out through the relays, each one counting against their quota.
+  // The DMARC report settings' switch that sends the aggregate reports: in relay mode they go out through the relays.
   dmarcReports: boolean;
 }
 
@@ -59,7 +60,7 @@ export interface PostfixSettingsView {
   status: PostfixApplyStatus;
 }
 
-export type PostfixSettingsField = keyof PostfixSettingsDto | "outbound";
+export type PostfixSettingsField = keyof PostfixSettingsDto | "outbound" | "dmarcReports";
 
 export interface PostfixSettingsUpdate {
   view: PostfixSettingsView;
@@ -75,7 +76,6 @@ const KEYS: Record<keyof PostfixSettingsDto, { key: string; type: AppSettingType
 
 const VERSION_KEY = "postfix_settings_version";
 const OUTBOUND_MODE_KEY = "postfix_outbound_mode";
-const OUTBOUND_DMARC_REPORTS_KEY = "postfix_outbound_dmarc_reports";
 
 export const POSTFIX_SETTINGS_DEFAULTS: PostfixSettingsDto = {
   bounceSenderLocal: "mailer-daemon",
@@ -153,11 +153,6 @@ export class PostfixSettingsService implements OnModuleInit {
     return this.outboundView((await this.read()).outbound);
   }
 
-  async sendsDmarcReports(): Promise<boolean> {
-    const { outbound } = await this.read();
-    return outbound.mode === "local" || outbound.dmarcReports;
-  }
-
   async relayCredentials(): Promise<RelayCredentials[]> {
     const { outbound } = await this.read();
     if (outbound.mode !== "relay") return [];
@@ -181,7 +176,16 @@ export class PostfixSettingsService implements OnModuleInit {
       (field) => next[field] !== current.settings[field]
     );
     if (outboundInput && this.outboundChanged(current.outbound, nextOutbound, outboundInput)) changed.push("outbound");
-    if (!changed.length) return { view: await this.get(), changed };
+    // Not a Postfix setting: it makes no new version.
+    const dmarcChanged = nextOutbound.dmarcReports !== current.outbound.dmarcReports;
+    if (dmarcChanged) {
+      await this.settingsRepo.upsert(
+        [{ key: DMARC_SENDING_KEY, typeField: "boolean", value: String(nextOutbound.dmarcReports) }],
+        ["key"]
+      );
+    }
+    const recorded: PostfixSettingsField[] = dmarcChanged ? [...changed, "dmarcReports"] : changed;
+    if (!changed.length) return { view: await this.get(), changed: recorded };
 
     const version = current.version + 1;
     const rows: Pick<AppSetting, "key" | "typeField" | "value">[] = [
@@ -191,7 +195,6 @@ export class PostfixSettingsService implements OnModuleInit {
         value: String(next[field]),
       })),
       { key: OUTBOUND_MODE_KEY, typeField: "string", value: nextOutbound.mode },
-      { key: OUTBOUND_DMARC_REPORTS_KEY, typeField: "boolean", value: String(nextOutbound.dmarcReports) },
       { key: VERSION_KEY, typeField: "number", value: String(version) },
     ];
     await this.relaysRepo.manager.transaction(async (manager) => {
@@ -207,7 +210,7 @@ export class PostfixSettingsService implements OnModuleInit {
       }
     });
     await this.project(next, nextOutbound, version);
-    return { view: await this.get(), changed };
+    return { view: await this.get(), changed: recorded };
   }
 
   async testRelay(input: RelayTestDto): Promise<RelayVerdict> {
@@ -248,7 +251,7 @@ export class PostfixSettingsService implements OnModuleInit {
   }
 
   private outboundChanged(current: StoredOutbound, next: StoredOutbound, input: OutboundDto) {
-    if (current.mode !== next.mode || current.dmarcReports !== next.dmarcReports) return true;
+    if (current.mode !== next.mode) return true;
     if (input.relays.some((relay) => relay.secret !== undefined)) return true;
     return JSON.stringify(current.relays.map(publicPart)) !== JSON.stringify(next.relays.map(publicPart));
   }
@@ -275,7 +278,7 @@ export class PostfixSettingsService implements OnModuleInit {
     const [rows, relays] = await Promise.all([
       this.settingsRepo.find({
         where: {
-          key: In([...Object.values(KEYS).map((spec) => spec.key), VERSION_KEY, OUTBOUND_MODE_KEY, OUTBOUND_DMARC_REPORTS_KEY]),
+          key: In([...Object.values(KEYS).map((spec) => spec.key), VERSION_KEY, OUTBOUND_MODE_KEY, DMARC_SENDING_KEY]),
         },
       }),
       this.relaysRepo.find({ order: { position: "ASC" } }),
@@ -295,7 +298,7 @@ export class PostfixSettingsService implements OnModuleInit {
     const parsed = postfixSettingsSchema.safeParse(candidate);
     return {
       settings: parsed.success ? parsed.data : { ...POSTFIX_SETTINGS_DEFAULTS },
-      outbound: this.readOutbound(stored.get(OUTBOUND_MODE_KEY), relays, stored.get(OUTBOUND_DMARC_REPORTS_KEY) === "true"),
+      outbound: this.readOutbound(stored.get(OUTBOUND_MODE_KEY), relays, stored.get(DMARC_SENDING_KEY) === "true"),
       version: Math.max(0, num(stored.get(VERSION_KEY), 0)),
     };
   }

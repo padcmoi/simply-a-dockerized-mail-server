@@ -18,7 +18,6 @@ import { DmarcRecipientsService } from "./dmarc-recipients.service";
 import { DmarcReporterService } from "./dmarc-reporter.service";
 import { DmarcSchedulerService } from "./dmarc-scheduler.service";
 import { DmarcSettingsService } from "./dmarc-settings.service";
-import { PostfixSettingsModule } from "../postfix/postfix-settings.module";
 import { DmarcService } from "./dmarc.service";
 
 @Module({
@@ -33,7 +32,6 @@ import { DmarcService } from "./dmarc.service";
       VirtualUser,
       VirtualDomain,
     ]),
-    PostfixSettingsModule,
   ],
   providers: [
     DmarcSettingsService,

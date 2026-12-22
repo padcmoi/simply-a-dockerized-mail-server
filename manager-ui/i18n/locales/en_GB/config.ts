@@ -133,8 +133,8 @@ export default {
       orderHint:
         "The relays are tried in order: the next one only serves when the one before it does not answer. A relay that answers and permanently refuses a message does not pass it on: the message returns to its sender. Five relays at most.",
       dmarcReports: {
-        label: "Send the DMARC reports through the relays",
-        hint: "These reports tell other domains what this server received from them. They leave from a hosted domain, so through the relays: each one counts against their quota, one message per reported domain and per day. Off, they do not go out while the server sends through relays, and the sent reports page marks them skipped. This choice only matters once sending is on in the DMARC report settings.",
+        label: "Send the DMARC aggregate reports",
+        hint: "The same setting as “Send the aggregate reports” in the DMARC report settings. These reports tell other domains what this server received from them. In relay mode they leave from a hosted domain, so through the relays: each one counts against their quota, one message per reported domain and per day.",
         settings: "DMARC report settings",
       },
       relayTitle: "Relay {n}",
