@@ -198,6 +198,8 @@ export interface Locales {
       folderOff: string;
       folderOffHint: string;
       rewritten: string;
+      search: string;
+      noMatch: string;
       ruleCount: string;
       disableTitle: string;
       disableConfirm: string;

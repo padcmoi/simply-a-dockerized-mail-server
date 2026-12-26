@@ -66,6 +66,8 @@ export default {
     folderOff: "Dossier non activé",
     folderOffHint: "La règle trie toujours, mais déplacer un message vers ce dossier ne crée plus de règle.",
     rewritten: "Condition modifiée",
+    search: "Rechercher un dossier...",
+    noMatch: "Aucun dossier ne correspond à « {term} ».",
     ruleCount: "Règles de tri automatique : {count}",
     disableTitle: "Désactiver « {folder} » ?",
     disableConfirm:

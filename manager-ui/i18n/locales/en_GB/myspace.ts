@@ -66,6 +66,8 @@ export default {
     folderOff: "Folder switched off",
     folderOffHint: "The rule still files the mail, but moving a message into this folder no longer writes a rule.",
     rewritten: "Condition edited",
+    search: "Search a folder...",
+    noMatch: "No folder matches “{term}”.",
     ruleCount: "Auto-routing rules: {count}",
     disableTitle: "Switch off “{folder}”?",
     disableConfirm:

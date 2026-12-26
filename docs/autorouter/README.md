@@ -114,6 +114,10 @@ folder off and deletes every `AUTOROUTER` rule of the mailbox, whatever
 folder it files into, after a 10-click confirmation (one `PUT` with
 `folders: []` and every such folder in `deleteRulesOf`).
 
+A search field above the list narrows it to the folders whose name
+holds what is typed, case and accents ignored (`assur` finds
+`Assurance` and `Assurance/Avocat`).
+
 A protected mailbox takes these choices too: protection freezes the
 mailbox (no edit, no deletion, no new owner), while auto-routing is a
 mail client setting its owner keeps changing.
