@@ -54,6 +54,11 @@ sieve_default = /var/lib/dovecot/sieve/global/default.sieve
 sieve_before  = /var/lib/dovecot/sieve/global/spam-to-junk.sieve
 ```
 
+`~/.dovecot.sieve` sits at the mailbox root, among the Maildir++ folders
+whose names start with a dot. `maildir_stat_dirs = yes` in `10-mail.conf`
+keeps Dovecot from listing that symlink as the folder `dovecot/sieve`, whose
+STATUS answered `NO [SERVERBUG]` to every IMAP client.
+
 ### Why `sieve_before` and not `sieve_after`?
 
 Every AUTOROUTER rule ends with `stop;`. Used to be configured on

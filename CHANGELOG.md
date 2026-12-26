@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - 2026-12-26
+
+### Fixed
+
+- fix(dovecot): the active sieve script link ~/.dovecot.sieve, which Maildir++ took for the folder dovecot/sieve whose status answered an internal error to every IMAP client and wrote an error in the Dovecot log at each folder listing, is no longer listed as a folder (26-12-2026)
+
 ## [2.1.0] - 2026-12-22
 
 ### Added

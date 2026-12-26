@@ -4,6 +4,7 @@
 #   * sieve_before  -> spam-to-junk.sieve routes X-Spam-Flag to Junk before
 #                      the user script
 #   * managesieve PUTSCRIPT / GETSCRIPT round-trip (Roundcube data path)
+#   * the active script link ~/.dovecot.sieve is no IMAP folder
 
 t_sieve_default() {
   section "Sieve global + user"
@@ -65,6 +66,23 @@ EOF
   docker exec mail-dovecot doveadm sieve delete -u "$user" probe-managesieve >/dev/null 2>&1 || true
 }
 
+t_sieve_active_link_not_a_folder() {
+  # The fixtures give at3 the ~/.dovecot.sieve link that Roundcube makes.
+  local listing
+  listing=$(printf 'a LIST "" "*" RETURN (STATUS (MESSAGES))\r\nb LOGOUT\r\n' \
+    | docker exec -i mail-dovecot doveadm exec imap -u "$(email_of at3)" 2>&1 | tr -d '\r')
+  if printf '%s' "$listing" | grep -q 'dovecot/sieve'; then
+    fail "sieve.active_link_not_a_folder" "dovecot/sieve listed as a folder"
+  elif printf '%s' "$listing" | grep -qE 'SERVERBUG|Error:'; then
+    fail "sieve.active_link_not_a_folder" "$(printf '%s' "$listing" | grep -E 'SERVERBUG|Error:' | head -1 | head -c 160)"
+  elif ! printf '%s' "$listing" | grep -q '^a OK'; then
+    fail "sieve.active_link_not_a_folder" "LIST failed: $(printf '%s' "$listing" | tail -1 | head -c 120)"
+  else
+    pass "sieve.active_link_not_a_folder" "LIST-STATUS without dovecot/sieve"
+  fi
+}
+
 t_sieve_default
 t_sieve_spam_to_junk
 t_managesieve_putscript
+t_sieve_active_link_not_a_folder
