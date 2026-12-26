@@ -5,6 +5,7 @@ import { MailLogsApiModule } from "../../api/mail-logs/mail-logs.module";
 import { Fail2banCoreModule } from "../fail2ban/fail2ban.module";
 import { TicketsModule } from "../../api/tickets/tickets.module";
 import { JwtAuthModule } from "../auth/jwt/jwt.module";
+import { AutorouteModule } from "../autoroute/autoroute.module";
 import { CustomPermissionGuardModule } from "../custom-permission-guard/custom-permission-guard.module";
 import { RefreshToken } from "../entities/refresh-token.entity";
 import { VirtualDomain } from "../entities/virtual-domain.entity";
@@ -27,6 +28,7 @@ import { WebsocketService } from "./websocket.service";
     SupervisionModule,
     MailLogsApiModule,
     Fail2banCoreModule,
+    AutorouteModule,
     TypeOrmModule.forFeature([RefreshToken, VirtualDomain]),
   ],
   providers: [WebsocketGateway, WebsocketService],

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - feat(ui): in My space, the page of an owned mailbox lists its folders with an auto-routing switch each, all off until the owner turns one on and saved as one list once the flips settle, and below them the mailbox's AUTOROUTER rules, sender to folder, marked when the folder is not open to auto-routing, the condition was rewritten in the webmail or the rule is disabled (26-12-2026)
 - feat(api): `GET` and `PUT /domains/:domainId/recipients/:id/autoroute` read and replace, for a recipient of the domain, the folders that take auto-routing and its AUTOROUTER rules, behind `recipients:view-recipient` and `recipients:edit-recipient`, refused for postmaster@ and dmarc_reports@ and journaled as `autoroute.folders-updated` (26-12-2026)
 - feat(ui): the edit page of a domain's recipient is split into routed tabs, General, Owner, Validity, Password and Auto-routing, the last one with the folder switches and the rule table of My space, postmaster@ and dmarc_reports@ keeping their General tab only (26-12-2026)
+- feat(api): the realtime topic `recipient-autoroute:<id>` pushes the folders and AUTOROUTER rules of a mailbox, read from disk every 3 s while someone follows it, to its owner, root, the domain's owner and an account holding `recipients:view-recipient` on its domain (26-12-2026)
 
 ## [2.1.1] - 2026-12-26
 

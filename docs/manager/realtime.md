@@ -70,6 +70,7 @@ id resolves asynchronously need.
 | `presence`                  | custom | any authenticated account                     |
 | `notifications:<accountId>` | self   | that account only                             |
 | `ticket:<id>`               | custom | row-level rule, see below                     |
+| `recipient-autoroute:<id>`  | custom | row-level rule, see below                     |
 
 Three kinds of authorization:
 
@@ -84,6 +85,10 @@ Three kinds of authorization:
   `ticket:<id>` runs the same row-level visibility test the REST route applies,
   because ticket access is per row and a shared topic would otherwise leak
   private threads.
+  `recipient-autoroute:<id>` (the folders and AUTOROUTER rules of a mailbox,
+  read from disk every 3 s) lets in the mailbox's owner, root, the domain's
+  owner and an account holding `recipients:view-recipient` on its domain, the
+  readers of its REST routes.
 
 ## The one topic that is also a sampling loop
 

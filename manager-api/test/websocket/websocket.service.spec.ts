@@ -1,4 +1,5 @@
 import type { Fail2banService } from "../../src/core/fail2ban/fail2ban.service";
+import type { AutorouteWatchService } from "../../src/core/autoroute/autoroute-watch.service";
 import type { MailLogsService } from "../../src/api/mail-logs/mail-logs.service";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { DataSource } from "typeorm";
@@ -52,7 +53,8 @@ describe("WebsocketService", () => {
       providerMock<AccountPresenceService>({}),
       providerMock<SupervisionRecorderService>({}),
       providerMock<MailLogsService>({}),
-      providerMock<Fail2banService>({})
+      providerMock<Fail2banService>({}),
+      providerMock<AutorouteWatchService>({})
     );
     service.onModuleInit();
   }
@@ -81,7 +83,8 @@ describe("WebsocketService", () => {
       providerMock<AccountPresenceService>({}),
       providerMock<SupervisionRecorderService>({}),
       providerMock<MailLogsService>({}),
-      providerMock<Fail2banService>({})
+      providerMock<Fail2banService>({}),
+      providerMock<AutorouteWatchService>({})
     );
     const handlers = { start: (_f: string, _b: string, _p: string) => undefined, stop: (_f: string) => undefined };
     gateway.setDynamicHandlers.mockImplementation((h: typeof handlers) => Object.assign(handlers, h));

@@ -9,6 +9,7 @@ import type { AccountPresenceService } from "../../src/core/websocket/account-pr
 import type { SupervisionRecorderService } from "../../src/core/supervision/supervision-recorder.service";
 import type { MailLogsService } from "../../src/api/mail-logs/mail-logs.service";
 import type { Fail2banService } from "../../src/core/fail2ban/fail2ban.service";
+import type { AutorouteWatchService } from "../../src/core/autoroute/autoroute-watch.service";
 import { buildWatchers } from "../../src/core/websocket/watchers";
 import { MIN_INTERVAL_MS } from "../../src/core/websocket/watcher.type";
 import { DOMAIN_ACTIONS, GLOBAL_ACTIONS } from "../../src/core/custom-permission-guard/permission-catalog";
@@ -29,6 +30,7 @@ const watchers = buildWatchers({
     follow: vi.fn(async (service: "postfix" | "dovecot") => ({ service, from: 0, to: 0, lines: [] })),
   }),
   fail2ban: providerMock<Fail2banService>({ status: vi.fn(() => ({ available: true, jails: [], history: [] })) }),
+  autoroutes: providerMock<AutorouteWatchService>({}),
 });
 
 describe("websocket watchers", () => {
