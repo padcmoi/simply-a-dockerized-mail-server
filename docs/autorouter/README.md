@@ -103,7 +103,11 @@ it writes the file.
 
 The manager also lists every `AUTOROUTER` rule of the mailbox, sender
 and folder, read from the active script; rules are still edited and
-deleted from Roundcube or by moving a mail back to `INBOX`.
+deleted from Roundcube or by moving a mail back to `INBOX`. The open
+page stays live: a folder created, renamed or removed from a mail client
+and a rule a move writes show up within a few seconds, without a reload
+(realtime topic `recipient-autoroute:<id>`, see
+[docs/manager/realtime.md](../manager/realtime.md)).
 
 ## Existing rules win
 
