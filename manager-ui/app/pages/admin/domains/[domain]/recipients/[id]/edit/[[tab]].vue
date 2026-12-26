@@ -56,8 +56,9 @@ const {
   loadFailed: autorouteLoadFailed,
   saving: autorouteSaving,
   toggle: toggleAutoroute,
-} = useMailboxAutoroute(() =>
-  domainId.value ? `/domains/${domainId.value}/recipients/${String(route.params.id)}/autoroute` : null
+} = useMailboxAutoroute(
+  () => (domainId.value ? `/domains/${domainId.value}/recipients/${String(route.params.id)}/autoroute` : null),
+  () => `recipient-autoroute:${String(route.params.id)}`
 );
 
 const editPath = computed(() => `/admin/domains/${domainFqdn.value}/recipients/${String(route.params.id)}/edit`);

@@ -15,9 +15,12 @@ const state = (enabled: string[]): MailboxAutoroute => ({
 });
 
 const PATH = "/domains/2/recipients/5/autoroute";
+const TOPIC = "recipient-autoroute:5";
 
 let call: ReturnType<typeof vi.fn>;
 let add: ReturnType<typeof vi.fn>;
+let pushed: Ref<MailboxAutoroute | null>;
+let subscribed: unknown;
 
 beforeEach(() => {
   call = vi.fn(async (_path: string, opts?: { method?: string; body?: { folders: string[] } }) =>
@@ -28,13 +31,22 @@ beforeEach(() => {
   vi.stubGlobal("useApiError", () => ({ apiErrorMessage: (err: unknown) => String(err) }));
   vi.stubGlobal("useToast", () => ({ add }));
   vi.stubGlobal("useAutosave", (fn: () => Promise<void>) => fn);
+  pushed = ref<MailboxAutoroute | null>(null);
+  subscribed = undefined;
+  vi.stubGlobal("useRealtimeTopic", (topic: () => string | null) => {
+    subscribed = topic();
+    return pushed;
+  });
 });
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("useMailboxAutoroute", () => {
   it("reads the folders and the rules of the mailbox, every folder off", async () => {
-    const { folders, rules, loading } = useMailboxAutoroute(() => PATH);
+    const { folders, rules, loading } = useMailboxAutoroute(
+      () => PATH,
+      () => TOPIC
+    );
     await settle();
     expect(call).toHaveBeenCalledWith(PATH);
     expect(loading.value).toBe(false);
@@ -43,7 +55,10 @@ describe("useMailboxAutoroute", () => {
   });
 
   it("saves the whole list of the folders switched on, then shows the server's answer", async () => {
-    const { folders, rules, toggle } = useMailboxAutoroute(() => PATH);
+    const { folders, rules, toggle } = useMailboxAutoroute(
+      () => PATH,
+      () => TOPIC
+    );
     await settle();
     toggle("Factures", true);
     await settle();
@@ -58,7 +73,10 @@ describe("useMailboxAutoroute", () => {
 
   it("ignores the answer to a save sent before the last flip", async () => {
     let answer: (value: MailboxAutoroute) => void = () => undefined;
-    const { folders, toggle } = useMailboxAutoroute(() => PATH);
+    const { folders, toggle } = useMailboxAutoroute(
+      () => PATH,
+      () => TOPIC
+    );
     await settle();
     call.mockImplementationOnce(() => new Promise<MailboxAutoroute>((resolve) => (answer = resolve)));
     toggle("Factures", true);
@@ -69,7 +87,10 @@ describe("useMailboxAutoroute", () => {
   });
 
   it("reports a refused save until dismissed and reloads what the server holds", async () => {
-    const { folders, toggle } = useMailboxAutoroute(() => PATH);
+    const { folders, toggle } = useMailboxAutoroute(
+      () => PATH,
+      () => TOPIC
+    );
     await settle();
     call.mockRejectedValueOnce(new Error("refused"));
     toggle("Factures", true);
@@ -85,7 +106,10 @@ describe("useMailboxAutoroute", () => {
 
   it("says when the mailbox could not be read", async () => {
     call.mockRejectedValueOnce(new Error("down"));
-    const { loadFailed, folders } = useMailboxAutoroute(() => PATH);
+    const { loadFailed, folders } = useMailboxAutoroute(
+      () => PATH,
+      () => TOPIC
+    );
     await settle();
     expect(loadFailed.value).toBe(true);
     expect(folders.value).toEqual([]);
@@ -93,7 +117,10 @@ describe("useMailboxAutoroute", () => {
 
   it("waits for the path of the mailbox before reading it", async () => {
     const path = ref<string | null>(null);
-    const { loading, folders } = useMailboxAutoroute(() => path.value);
+    const { loading, folders } = useMailboxAutoroute(
+      () => path.value,
+      () => null
+    );
     await settle();
     expect(call).not.toHaveBeenCalled();
     expect(loading.value).toBe(true);
@@ -101,5 +128,38 @@ describe("useMailboxAutoroute", () => {
     await settle();
     expect(call).toHaveBeenCalledWith(PATH);
     expect(folders.value).toHaveLength(2);
+  });
+
+  it("shows a folder added from a mail client as soon as the server pushes it", async () => {
+    const { folders } = useMailboxAutoroute(
+      () => PATH,
+      () => TOPIC
+    );
+    await settle();
+    expect(subscribed).toBe(TOPIC);
+    pushed.value = {
+      folders: [...state([]).folders, { name: "test123", enabled: false }],
+      rules: state([]).rules,
+    };
+    await settle();
+    expect(folders.value.map((f) => f.name)).toEqual(["Factures", "Été/Août", "test123"]);
+  });
+
+  it("keeps a switch not saved yet where the owner left it when a frame arrives", async () => {
+    const { folders, rules, toggle } = useMailboxAutoroute(
+      () => PATH,
+      () => TOPIC
+    );
+    await settle();
+    call.mockImplementationOnce(() => new Promise<MailboxAutoroute>(() => undefined));
+    toggle("Factures", true);
+    pushed.value = { folders: [...state([]).folders, { name: "test123", enabled: false }], rules: state([]).rules };
+    await settle();
+    expect(folders.value).toEqual([
+      { name: "Factures", enabled: true },
+      { name: "Été/Août", enabled: false },
+      { name: "test123", enabled: false },
+    ]);
+    expect(rules.value[0]?.folderEnabled).toBe(true);
   });
 });
