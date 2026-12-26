@@ -1,11 +1,21 @@
 <script setup lang="ts">
 import type { DateRangeValue } from "~/utils/date-range";
 
+type EditTab = "general" | "owner" | "validity";
+
 definePageMeta({
   requiredDomain: [
     { resource: "aliases", action: "access" },
     { resource: "aliases", action: "edit-alias" },
   ],
+  // One instance for every tab of an alias: what was read and typed survives a
+  // change of tab.
+  key: (route) => `admin-alias-edit-${String(route.params.domain)}-${String(route.params.id)}`,
+  validate: (route) => {
+    const raw = route.params.tab;
+    const tab = Array.isArray(raw) ? raw[0] : raw;
+    return !tab || ["owner", "validity"].includes(tab);
+  },
 });
 
 // Mirrors the local-part regex of aliases.validation.ts, which has no "@" in
@@ -62,6 +72,7 @@ const canSaveValidity = computed(
 );
 
 const listPath = computed(() => `/admin/domains/${domainFqdn.value}/aliases`);
+const editPath = computed(() => `${listPath.value}/edit/${String(route.params.id)}`);
 
 const isPostmaster = computed(() => !!alias.value?.source.toLowerCase().startsWith("postmaster@"));
 const canAssignOwner = computed(
@@ -83,6 +94,31 @@ const { isRoot, hasDomain } = usePermissions();
 const { formatDateTime } = useDateTime();
 
 const aliasId = computed(() => Number(route.params.id));
+
+// postmaster@ keeps its general tab only, and the owner tab needs an owner to
+// show or a right to set one.
+const tabs = computed(() => {
+  const shown: { value: EditTab; label: string; icon: string }[] = [
+    { value: "general", label: t("recipients.editPage.tabs.general"), icon: "i-lucide-settings" },
+  ];
+  if (!alias.value) return shown;
+  if (domainId.value && !isPostmaster.value && (alias.value.ownerEmail || canAssignOwner.value || canUnassignOwner.value)) {
+    shown.push({ value: "owner", label: t("recipients.editPage.tabs.owner"), icon: "i-lucide-user" });
+  }
+  shown.push({ value: "validity", label: t("recipients.editPage.tabs.validity"), icon: "i-lucide-calendar-range" });
+  return shown;
+});
+
+const tab = computed({
+  get: () => {
+    const raw = route.params.tab;
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    return tabs.value.find((item) => item.value === value)?.value ?? "general";
+  },
+  set: (value: string) => {
+    navigateTo(value === "general" ? editPath.value : `${editPath.value}/${value}`);
+  },
+});
 
 // `domainId` starts null on a hard reload and resolves only once
 // useCurrentDomain has matched the slug, so the fetch has to watch it.
@@ -183,21 +219,30 @@ async function save() {
       {{ t("aliases.backToList") }}
     </UButton>
 
-    <UCard>
-      <template #header>
-        <h2 class="font-semibold truncate">
-          {{ alias ? t("aliases.editPage.title", { source: alias.source }) : t("aliases.editPage.button") }}
-        </h2>
-        <USkeleton v-if="loading" class="h-4 w-48 mt-1" />
-        <p v-else-if="alias" class="text-sm text-muted mt-1 flex flex-wrap gap-x-2">
-          <span>{{ t("common.creationDate") }}</span>
-          <span class="text-default">{{ formatDateTime(alias.createdAt) }}</span>
-          <span class="text-dimmed">|</span>
-          <span>{{ t("common.lastModification") }}</span>
-          <span class="text-default">{{ formatDateTime(alias.lastActivity) }}</span>
-        </p>
-      </template>
+    <div class="min-w-0">
+      <h2 class="font-semibold truncate">
+        {{ alias ? t("aliases.editPage.title", { source: alias.source }) : t("aliases.editPage.button") }}
+      </h2>
+      <USkeleton v-if="loading" class="h-4 w-48 mt-1" />
+      <p v-else-if="alias" class="text-sm text-muted mt-1 flex flex-wrap gap-x-2">
+        <span>{{ t("common.creationDate") }}</span>
+        <span class="text-default">{{ formatDateTime(alias.createdAt) }}</span>
+        <span class="text-dimmed">|</span>
+        <span>{{ t("common.lastModification") }}</span>
+        <span class="text-default">{{ formatDateTime(alias.lastActivity) }}</span>
+      </p>
+    </div>
 
+    <UTabs
+      v-if="tabs.length > 1"
+      v-model="tab"
+      :items="tabs"
+      :content="false"
+      class="w-full"
+      :ui="{ list: 'w-full', trigger: 'grow min-w-0', label: 'truncate max-sm:sr-only' }"
+    />
+
+    <UCard v-if="tab === 'general'">
       <div v-if="loading" class="space-y-4">
         <USkeleton v-for="i in 2" :key="i" class="h-14 w-full" />
       </div>
@@ -225,21 +270,6 @@ async function save() {
         </UFormField>
       </UForm>
 
-      <div
-        v-if="alias && domainId && !isPostmaster && (alias.ownerEmail || canAssignOwner || canUnassignOwner)"
-        class="pt-4 mt-4 border-t border-default"
-      >
-        <MailboxOwnerField
-          kind="aliases"
-          :domain-id="domainId"
-          :resource-id="alias.id"
-          :owner-email="alias.ownerEmail"
-          :can-assign="canAssignOwner"
-          :can-unassign="canUnassignOwner"
-          @changed="load"
-        />
-      </div>
-
       <template #footer>
         <div class="flex justify-end gap-2">
           <UButton color="neutral" variant="ghost" :to="listPath">{{ t("common.cancel") }}</UButton>
@@ -250,8 +280,20 @@ async function save() {
       </template>
     </UCard>
 
+    <UCard v-else-if="tab === 'owner' && alias && domainId">
+      <MailboxOwnerField
+        kind="aliases"
+        :domain-id="domainId"
+        :resource-id="alias.id"
+        :owner-email="alias.ownerEmail"
+        :can-assign="canAssignOwner"
+        :can-unassign="canUnassignOwner"
+        @changed="load"
+      />
+    </UCard>
+
     <DateRangeCard
-      v-if="alias"
+      v-else-if="tab === 'validity' && alias"
       v-model="validity"
       saveable
       :saving="savingValidity"
