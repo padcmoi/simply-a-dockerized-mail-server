@@ -80,7 +80,7 @@ without waiting for dovecot to notice the file change.
 ## Folders open to auto-routing
 
 The owner of a mailbox chooses, in the manager (**My space -> the
-mailbox -> Auto-routing**), the folders that accept auto-routing; an
+mailbox -> Auto-routing** tab), the folders that accept auto-routing; an
 administrator of the domain holding `recipients:edit-recipient` does the
 same from the recipient's edit page (**Auto-routing** tab). The
 choice lives in the mailbox itself, `~/sieve/autoroute.folders`, one
