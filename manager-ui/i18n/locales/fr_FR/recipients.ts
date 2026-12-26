@@ -74,5 +74,12 @@ export default {
     validitySaved: "Période de validité mise à jour",
     validityFailed: "Impossible de mettre à jour la période de validité",
     loadFailed: "Impossible de charger ce destinataire",
+    tabs: {
+      general: "Général",
+      owner: "Propriétaire",
+      validity: "Validité",
+      password: "Mot de passe",
+      autoroute: "Tri automatique",
+    },
   },
 } satisfies Locales["recipients"];

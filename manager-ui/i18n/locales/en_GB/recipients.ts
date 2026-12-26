@@ -73,5 +73,12 @@ export default {
     validitySaved: "Validity period updated",
     validityFailed: "Could not update the validity period",
     loadFailed: "Could not load this recipient",
+    tabs: {
+      general: "General",
+      owner: "Owner",
+      validity: "Validity",
+      password: "Password",
+      autoroute: "Auto-routing",
+    },
   },
 } satisfies Locales["recipients"];
