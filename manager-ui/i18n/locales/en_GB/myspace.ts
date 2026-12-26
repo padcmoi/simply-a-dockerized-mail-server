@@ -70,6 +70,10 @@ export default {
     disableTitle: "Switch off “{folder}”?",
     disableConfirm:
       "The auto-routing rules of this folder ({count}) will be deleted: new messages from these senders will land in the Inbox again. The messages already filed stay in the folder.",
+    disableAll: "Switch all off",
+    disableAllTitle: "Switch everything off and delete every rule?",
+    disableAllConfirm:
+      "Every folder is switched off and every auto-routing rule of this mailbox ({count}) is deleted: new messages from these senders will land in the Inbox again. The messages already filed stay in their folders.",
   },
   alias: {
     loadFailed: "Could not load this alias.",

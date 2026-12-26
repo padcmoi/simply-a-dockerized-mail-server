@@ -70,6 +70,10 @@ export default {
     disableTitle: "Désactiver « {folder} » ?",
     disableConfirm:
       "Les règles de tri automatique de ce dossier ({count}) seront supprimées : les nouveaux messages de ces expéditeurs arriveront de nouveau dans la boîte de réception. Les messages déjà rangés restent dans le dossier.",
+    disableAll: "Tout désactiver",
+    disableAllTitle: "Tout désactiver et supprimer toutes les règles ?",
+    disableAllConfirm:
+      "Tous les dossiers sont désactivés et toutes les règles de tri automatique de cette boîte ({count}) sont supprimées : les nouveaux messages de ces expéditeurs arriveront de nouveau dans la boîte de réception. Les messages déjà rangés restent dans leurs dossiers.",
   },
   alias: {
     loadFailed: "Impossible de charger cet alias.",

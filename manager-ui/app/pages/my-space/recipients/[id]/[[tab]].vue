@@ -52,6 +52,7 @@ const {
   loadFailed: autorouteLoadFailed,
   saving: autorouteSaving,
   toggle: toggleAutoroute,
+  disableAll: disableAllAutoroute,
 } = useMailboxAutoroute(
   () => `/my-space/recipients/${recipientId.value}/autoroute`,
   () => `recipient-autoroute:${recipientId.value}`
@@ -265,6 +266,7 @@ watchEffect(() => {
           :load-failed="autorouteLoadFailed"
           :saving="autorouteSaving"
           @toggle="toggleAutoroute"
+          @disable-all="disableAllAutoroute"
         />
 
         <MailboxAutorouteRules :rules="autorouteRules" :loading="autorouteLoading" />

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const emit = defineEmits<{ toggle: [name: string, enabled: boolean] }>();
+const emit = defineEmits<{ toggle: [name: string, enabled: boolean]; disableAll: [] }>();
 
 const { folders, ruleCounts } = defineProps<{
   folders: AutorouteFolder[];
@@ -14,6 +14,7 @@ const { t } = useI18n();
 
 // The folder whose switch-off, rules included, waits for a confirmation.
 const pendingOff = ref<{ name: string; count: number } | null>(null);
+const disableAllOpen = ref(false);
 const confirmOpen = computed({
   get: () => pendingOff.value !== null,
   set: (open: boolean) => {
@@ -34,17 +35,37 @@ function confirmOff() {
   if (pendingOff.value) emit("toggle", pendingOff.value.name, false);
   pendingOff.value = null;
 }
+
+const totalRules = computed(() => Object.values(ruleCounts).reduce((sum, count) => sum + count, 0));
+const anythingToDisable = computed(() => totalRules.value > 0 || folders.some((folder) => folder.enabled));
+
+function openDisableAll() {
+  disableAllOpen.value = true;
+}
 </script>
 
 <template>
   <UCard>
     <template #header>
-      <div class="flex items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 class="font-semibold flex items-center gap-1.5">
           <UIcon name="i-lucide-route" class="size-4 text-muted" />
           {{ t("myspace.autoroute.title") }}
         </h2>
-        <AutosaveState :saving="saving" />
+        <div class="flex items-center gap-3 shrink-0">
+          <AutosaveState :saving="saving" />
+          <UButton
+            color="error"
+            variant="soft"
+            size="sm"
+            icon="i-lucide-eraser"
+            :disabled="loading || loadFailed || !anythingToDisable"
+            :aria-label="t('myspace.autoroute.disableAll')"
+            @click="openDisableAll"
+          >
+            <span class="max-sm:sr-only">{{ t("myspace.autoroute.disableAll") }}</span>
+          </UButton>
+        </div>
       </div>
     </template>
 
@@ -93,6 +114,13 @@ function confirmOff() {
       :title="t('myspace.autoroute.disableTitle', { folder: pendingOff?.name ?? '' })"
       :description="t('myspace.autoroute.disableConfirm', { folder: pendingOff?.name ?? '', count: pendingOff?.count ?? 0 })"
       @confirm="confirmOff"
+    />
+
+    <ConfirmModal
+      v-model:open="disableAllOpen"
+      :title="t('myspace.autoroute.disableAllTitle')"
+      :description="t('myspace.autoroute.disableAllConfirm', { count: totalRules })"
+      @confirm="emit('disableAll')"
     />
   </UCard>
 </template>
