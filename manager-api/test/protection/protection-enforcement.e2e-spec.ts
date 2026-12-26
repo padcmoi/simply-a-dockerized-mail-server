@@ -26,6 +26,7 @@ const recipients = {
   remove: ok(),
   assignOwner: ok(),
   clearOwner: ok(),
+  setAutorouteFolders: ok(),
 };
 const aliases = { resolveDomain: vi.fn(async () => "d1.test"), update: ok(), remove: ok(), assignOwner: ok(), clearOwner: ok() };
 const accounts = {
@@ -40,7 +41,13 @@ const accounts = {
 };
 const domains = { update: ok(), transferOwner: ok(), remove: ok() };
 const dkim = { create: ok(), remove: ok(), removeAll: vi.fn(async () => undefined) };
-const mySpace = { updateRecipient: ok(), deleteRecipient: ok(), updateAlias: ok(), deleteAlias: ok() };
+const mySpace = {
+  updateRecipient: ok(),
+  deleteRecipient: ok(),
+  updateAlias: ok(),
+  deleteAlias: ok(),
+  setAutorouteFolders: ok(),
+};
 
 type Api = ReturnType<typeof request>;
 
@@ -196,6 +203,22 @@ const CASES: Case[] = [
   },
 ];
 
+// Auto-routing is a mail client setting: a protected mailbox keeps taking it.
+const SETTINGS: Case[] = [
+  {
+    name: "PUT recipient autoroute",
+    lock: ["recipient", 7],
+    send: (a) => a.put("/api/v1/domains/1/recipients/7/autoroute").send({ folders: ["Factures"] }),
+    called: recipients.setAutorouteFolders,
+  },
+  {
+    name: "my-space PUT recipient autoroute",
+    lock: ["recipient", 7],
+    send: (a) => a.put("/api/v1/my-space/recipients/7/autoroute").send({ folders: ["Factures"] }),
+    called: mySpace.setAutorouteFolders,
+  },
+];
+
 describe("protection enforcement (e2e: every guarded route refuses a protected resource, root included)", () => {
   let h: Harness;
 
@@ -242,6 +265,15 @@ describe("protection enforcement (e2e: every guarded route refuses a protected r
     });
 
     it(`goes through on ${c.name} once unprotected`, async () => {
+      const res = await c.send(api()).set("Authorization", root());
+      expect(res.status).toBeLessThan(300);
+      expect(c.called).toHaveBeenCalled();
+    });
+  }
+
+  for (const c of SETTINGS) {
+    it(`goes through on ${c.name} while protected`, async () => {
+      h.protection.lock(...c.lock);
       const res = await c.send(api()).set("Authorization", root());
       expect(res.status).toBeLessThan(300);
       expect(c.called).toHaveBeenCalled();

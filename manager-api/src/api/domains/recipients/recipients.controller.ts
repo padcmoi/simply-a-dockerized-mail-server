@@ -84,7 +84,7 @@ export class RecipientsController {
     @Body(new ZodValidationPipe(updateAutorouteSchema)) body: UpdateAutorouteDto
   ) {
     const domain = await this.svc.resolveDomain(domainId);
-    await this.protection.assertUnprotected("recipient", id);
+    // Auto-routing is a mail client setting of the mailbox, not the mailbox: protection does not freeze it.
     return this.svc.setAutorouteFolders(id, domain, body.folders, body.deleteRulesOf ?? []);
   }
 

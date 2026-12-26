@@ -99,7 +99,7 @@ export class MySpaceController {
     @Param("id", ParseIntPipe) id: number,
     @Body(new ZodValidationPipe(updateAutorouteSchema)) body: UpdateAutorouteDto
   ) {
-    await this.protection.assertUnprotected("recipient", id);
+    // Auto-routing is a mail client setting of the mailbox, not the mailbox: protection does not freeze it.
     return this.svc.setAutorouteFolders(req.user.id, id, body.folders, body.deleteRulesOf ?? []);
   }
 

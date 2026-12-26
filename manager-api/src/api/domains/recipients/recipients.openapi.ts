@@ -301,7 +301,7 @@ export const UpdateRecipientAutorouteDocs = () =>
     ApiResponse({
       status: 403,
       description:
-        "Missing permission recipients:access or recipients:edit-recipient for this domain, the recipient is protected, or it is postmaster@ or dmarc_reports@ (managed automatically)",
+        "Missing permission recipients:access or recipients:edit-recipient for this domain, or the recipient is postmaster@ or dmarc_reports@ (managed automatically)",
     }),
     ApiResponse({
       status: 404,
