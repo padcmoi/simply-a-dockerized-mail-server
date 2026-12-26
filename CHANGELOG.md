@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - feat(api): the auto-routing `PUT` routes take `deleteRulesOf`, the folders switched off whose AUTOROUTER rules are deleted from the active Sieve script, and the rules and enabled entries of folders deleted or renamed from a mail client are pruned by a sweep every minute and before each live refresh (26-12-2026)
 - feat(ui): each folder of the auto-routing shows the number of its AUTOROUTER rules in a badge, and switching off a folder that has some asks for a confirmation, then deletes them with the save (26-12-2026)
 - feat(ui): a Switch all off button in the header of the auto-routing folders switches every folder off and deletes every AUTOROUTER rule of the mailbox, after a 10-click confirmation (26-12-2026)
+- feat(ui): the edit page of a domain's alias is split into routed tabs, General, Owner and Validity, postmaster@ keeping General and Validity (26-12-2026)
 
 ### Fixed
 
