@@ -270,18 +270,33 @@ describe("MySpaceService", () => {
     it("writes the folders, then journals the ones left enabled", async () => {
       m.recipients.findOne.mockResolvedValue({ id: 5, email: "a@ex.com", maildir: "ex.com/a/", ownerId: "u1" });
       m.autorouteSvc.setEnabledFolders.mockResolvedValue({
+        state: { ...state, folders: [...state.folders, { name: "Perso", enabled: false }] },
+        deletedRules: 0,
+      });
+
+      expect(await svc.setAutorouteFolders("u1", 5, ["Factures"])).toEqual({
         ...state,
         folders: [...state.folders, { name: "Perso", enabled: false }],
       });
 
-      await svc.setAutorouteFolders("u1", 5, ["Factures"]);
-
-      expect(m.autorouteSvc.setEnabledFolders).toHaveBeenCalledWith("ex.com/a/", ["Factures"]);
+      expect(m.autorouteSvc.setEnabledFolders).toHaveBeenCalledWith("ex.com/a/", ["Factures"], []);
       expect(m.activity.record).toHaveBeenCalledWith({
         action: "autoroute.folders-updated",
         entity: { type: "recipient", id: 5, label: "a@ex.com" },
         details: { folders: ["Factures"] },
       });
+    });
+
+    it("passes the folders switched off along and journals how many rules went with them", async () => {
+      m.recipients.findOne.mockResolvedValue({ id: 5, email: "a@ex.com", maildir: "ex.com/a/", ownerId: "u1" });
+      m.autorouteSvc.setEnabledFolders.mockResolvedValue({ state, deletedRules: 3 });
+
+      await svc.setAutorouteFolders("u1", 5, ["Factures"], ["Perso"]);
+
+      expect(m.autorouteSvc.setEnabledFolders).toHaveBeenCalledWith("ex.com/a/", ["Factures"], ["Perso"]);
+      expect(m.activity.record).toHaveBeenCalledWith(
+        expect.objectContaining({ details: { folders: ["Factures"], deletedRules: 3 } })
+      );
     });
 
     it("journals nothing when the folders are refused", async () => {

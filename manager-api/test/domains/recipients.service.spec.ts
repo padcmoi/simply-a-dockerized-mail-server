@@ -478,15 +478,27 @@ describe("RecipientsService", () => {
 
     it("writes the folders, then journals the ones left enabled", async () => {
       recipients.findOne.mockResolvedValue(row());
-      autoroutes.setEnabledFolders.mockResolvedValue(state);
+      autoroutes.setEnabledFolders.mockResolvedValue({ state, deletedRules: 0 });
 
       expect(await svc.setAutorouteFolders(5, FQDN, ["Factures"])).toEqual(state);
-      expect(autoroutes.setEnabledFolders).toHaveBeenCalledWith("example.com/jdoe/", ["Factures"]);
+      expect(autoroutes.setEnabledFolders).toHaveBeenCalledWith("example.com/jdoe/", ["Factures"], []);
       expect(activity.record).toHaveBeenCalledWith({
         action: "autoroute.folders-updated",
         entity: { type: "recipient", id: 5, label: "jdoe@example.com" },
         details: { folders: ["Factures"] },
       });
+    });
+
+    it("passes the folders switched off along and journals how many rules went with them", async () => {
+      recipients.findOne.mockResolvedValue(row());
+      autoroutes.setEnabledFolders.mockResolvedValue({ state, deletedRules: 2 });
+
+      await svc.setAutorouteFolders(5, FQDN, ["Factures"], ["Perso"]);
+
+      expect(autoroutes.setEnabledFolders).toHaveBeenCalledWith("example.com/jdoe/", ["Factures"], ["Perso"]);
+      expect(activity.record).toHaveBeenCalledWith(
+        expect.objectContaining({ details: { folders: ["Factures"], deletedRules: 2 } })
+      );
     });
 
     it("403s (postmasterImmutable / dmarcReportsImmutable) for the mailboxes managed automatically", async () => {

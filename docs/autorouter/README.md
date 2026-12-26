@@ -99,8 +99,21 @@ it writes the file.
   move the sender's rule to that folder.
 - Undoing is not gated: moving a mail from a user folder back to
   `INBOX` still deletes the sender's rule, whatever the folder.
-- The rules already written keep filing mail whatever the file says;
-  the file only decides whether a move writes or changes one.
+- Switching a folder off in the manager deletes its `AUTOROUTER` rules
+  from the active script (the `PUT` carries the folder in
+  `deleteRulesOf`), after a confirmation when the folder has any; its
+  compiled `.svbin` is removed so Dovecot compiles the script again at
+  the next delivery. Switching it back on before the save goes keeps
+  them. Rules written by hand, and rules of a folder that was never
+  switched on, keep filing mail whatever the file says: the file only
+  decides whether a move writes or changes one.
+
+Each folder of the list shows the number of its `AUTOROUTER` rules in a
+badge. A folder deleted or renamed from a mail client takes its rules
+and its place in the file with it: a sweep of every mailbox runs every
+minute in `manager-api` (`AutorouteJanitorService`), and an open page
+runs the same pruning before each live refresh, so the change shows
+within a few seconds. `INBOX` is never treated as gone.
 
 The manager also lists every `AUTOROUTER` rule of the mailbox, sender
 and folder, read from the active script; rules are still edited and

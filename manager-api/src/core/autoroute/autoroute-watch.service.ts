@@ -38,8 +38,12 @@ export class AutorouteWatchService {
     }
   }
 
+  // Pruned first: a folder deleted from a mail client leaves the open page with
+  // its rules within one poll, not at the next sweep.
   async stateOf(id: number) {
     const recipient = await this.recipients.findOne({ where: { id } });
-    return recipient ? this.autoroutes.state(recipient.maildir) : null;
+    if (!recipient) return null;
+    await this.autoroutes.prune(recipient.maildir);
+    return this.autoroutes.state(recipient.maildir);
   }
 }

@@ -292,7 +292,7 @@ export const UpdateRecipientAutorouteDocs = () =>
       summary: "Choose the folders of a recipient that take auto-routing",
       description: AUTOROUTE_UPDATE_DESCRIPTION,
     }),
-    ApiBody({ schema: { example: { folders: ["Factures"] } } }),
+    ApiBody({ schema: { example: { folders: ["Factures"], deleteRulesOf: ["Été/Août"] } } }),
     ApiOkResponse({ schema: { example: AUTOROUTE_EXAMPLE } }),
     ApiResponse({
       status: 400,

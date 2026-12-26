@@ -240,18 +240,21 @@ export class RecipientsService {
     return this.autoroutes.state(recipient.maildir);
   }
 
-  async setAutorouteFolders(id: number, domain: string, folders: string[]) {
+  async setAutorouteFolders(id: number, domain: string, folders: string[], deleteRulesOf: string[] = []) {
     const recipient = await this.get(id, domain);
     const reserved = reservedLocalPartOf(recipient.email, domain);
     if (reserved) {
       const { code, message } = RESERVED_ERRORS[reserved].immutable;
       throw new ApiError(HttpStatus.FORBIDDEN, code, message);
     }
-    const state = await this.autoroutes.setEnabledFolders(recipient.maildir, folders);
+    const { state, deletedRules } = await this.autoroutes.setEnabledFolders(recipient.maildir, folders, deleteRulesOf);
     await this.activity.record({
       action: "autoroute.folders-updated",
       entity: { type: "recipient", id: recipient.id, label: recipient.email },
-      details: { folders: state.folders.filter((folder) => folder.enabled).map((folder) => folder.name) },
+      details: {
+        folders: state.folders.filter((folder) => folder.enabled).map((folder) => folder.name),
+        ...(deletedRules > 0 ? { deletedRules } : {}),
+      },
     });
     return state;
   }

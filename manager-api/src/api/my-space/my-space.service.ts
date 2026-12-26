@@ -86,13 +86,16 @@ export class MySpaceService {
     return this.autorouteSvc.state(recipient.maildir);
   }
 
-  async setAutorouteFolders(userId: string, id: number, folders: string[]) {
+  async setAutorouteFolders(userId: string, id: number, folders: string[], deleteRulesOf: string[] = []) {
     const recipient = await this.ownedRecipient(userId, id);
-    const state = await this.autorouteSvc.setEnabledFolders(recipient.maildir, folders);
+    const { state, deletedRules } = await this.autorouteSvc.setEnabledFolders(recipient.maildir, folders, deleteRulesOf);
     await this.activity.record({
       action: "autoroute.folders-updated",
       entity: { type: "recipient", id: recipient.id, label: recipient.email },
-      details: { folders: state.folders.filter((folder) => folder.enabled).map((folder) => folder.name) },
+      details: {
+        folders: state.folders.filter((folder) => folder.enabled).map((folder) => folder.name),
+        ...(deletedRules > 0 ? { deletedRules } : {}),
+      },
     });
     return state;
   }

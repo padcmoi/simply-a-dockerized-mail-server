@@ -38,7 +38,7 @@ export const UpdateMyAutorouteDocs = () =>
       summary: "Choose the folders of a mailbox the caller owns that take auto-routing",
       description: AUTOROUTE_UPDATE_DESCRIPTION,
     }),
-    ApiBody({ schema: { example: { folders: ["Factures"] } } }),
+    ApiBody({ schema: { example: { folders: ["Factures"], deleteRulesOf: ["Été/Août"] } } }),
     ApiOkResponse({ schema: { example: AUTOROUTE_EXAMPLE } })
   );
 
