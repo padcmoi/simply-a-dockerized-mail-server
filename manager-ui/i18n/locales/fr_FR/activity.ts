@@ -91,6 +91,7 @@ export default {
     "backup_download-requested": "Téléchargement d'une archive de sauvegarde",
     "backup_retrieval-requested": "Téléchargement d'une archive de sauvegarde depuis le serveur distant",
     "autoroute_folders-updated": "Dossiers du tri automatique changés",
+    autoroute_synced: "Tri automatique ajusté aux dossiers",
   },
   event: {
     auth_login: "S'est connecté",
@@ -148,5 +149,6 @@ export default {
     "backup_download-requested": "A demandé le téléchargement de l'archive {label}",
     "backup_retrieval-requested": "A demandé le téléchargement de l'archive {label} directement depuis {from}",
     "autoroute_folders-updated": "A changé les dossiers de {label} ouverts au tri automatique",
+    autoroute_synced: "Le tri automatique de {label} a suivi des dossiers renommés ou supprimés",
   },
 } satisfies Locales["activity"];
