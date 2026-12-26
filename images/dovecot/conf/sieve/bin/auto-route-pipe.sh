@@ -51,6 +51,15 @@ case "$FROM_ADDR" in
 esac
 
 HOME_DIR="/var/mail/vhosts/${USER_LC#*@}/${USER_LC%@*}"
+
+# The folders the mailbox owner opened to auto-routing in the manager, one
+# UTF-8 name per line, the same form imap.mailbox hands us ("Été/Août").
+# No file, or a folder not in it: the move stays a plain move.
+ALLOWED_FOLDERS="${HOME_DIR}/sieve/autoroute.folders"
+if [ ! -f "$ALLOWED_FOLDERS" ] || ! tr -d '\r' <"$ALLOWED_FOLDERS" | grep -Fxq -- "$DEST"; then
+	exit 0
+fi
+
 ACTIVE_SCRIPT="$(readlink -f "${HOME_DIR}/.dovecot.sieve" 2>/dev/null || true)"
 if [ -n "$ACTIVE_SCRIPT" ] && [ -f "$ACTIVE_SCRIPT" ]; then
 	PROBE_SCRIPT="$(mktemp)"

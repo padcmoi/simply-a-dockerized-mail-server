@@ -37,6 +37,8 @@ SQL
     done
     docker exec mail-dovecot mkdir -p "/var/mail/vhosts/${TEST_DOMAIN}/${user}/sieve" >/dev/null 2>&1
     docker exec mail-dovecot sh -c "touch /var/mail/vhosts/${TEST_DOMAIN}/${user}/sieve/roundcube.sieve && ln -sf sieve/roundcube.sieve /var/mail/vhosts/${TEST_DOMAIN}/${user}/.dovecot.sieve" >/dev/null 2>&1
+    # DA and DF accept auto-routing, as if the owner had switched them on in the manager.
+    docker exec mail-dovecot sh -c "printf 'DA\nDF\n' > /var/mail/vhosts/${TEST_DOMAIN}/${user}/sieve/autoroute.folders" >/dev/null 2>&1
     docker exec mail-dovecot chown -R vmail:vmail "/var/mail/vhosts/${TEST_DOMAIN}/${user}" >/dev/null 2>&1
   done
 }
