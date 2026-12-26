@@ -72,6 +72,9 @@ export default {
     fileUnavailable: "Cette archive n'est plus sur le serveur",
     retrievalBusy: "Une archive est déjà en cours de téléchargement depuis le serveur distant",
   },
+  autoroute: {
+    unknownFolder: "{folder} n'est pas un dossier de cette boîte qui peut prendre le tri automatique",
+  },
   twoFactor: {
     alreadyEnabled: "L'authentification à deux facteurs est déjà activée",
     notEnabled: "L'authentification à deux facteurs n'est pas activée",

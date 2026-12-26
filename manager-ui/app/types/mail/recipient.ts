@@ -57,6 +57,27 @@ export interface OwnedRecipient extends OwnedRecipientSummary {
   usedBytes: string;
 }
 
+// The auto-routing of an owned mailbox: its folders that can take it, each with
+// its switch, and the AUTOROUTER rules its Sieve script holds.
+export interface AutorouteFolder {
+  name: string;
+  enabled: boolean;
+}
+
+export interface AutorouteRule {
+  sender: string;
+  folder: string;
+  // The test as rewritten in the webmail; null while it is the generated one.
+  condition: string | null;
+  disabled: boolean;
+  folderEnabled: boolean;
+}
+
+export interface MailboxAutoroute {
+  folders: AutorouteFolder[];
+  rules: AutorouteRule[];
+}
+
 export interface RecipientHeadroom {
   domainQuota: number;
   allocated: number;

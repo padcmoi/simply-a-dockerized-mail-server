@@ -1,0 +1,91 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { useMailboxAutoroute } from "~/composables/useMailboxAutoroute";
+
+const state = (enabled: string[]): MailboxAutoroute => ({
+  folders: ["Factures", "Été/Août"].map((name) => ({ name, enabled: enabled.includes(name) })),
+  rules: [
+    {
+      sender: "billing@example.com",
+      folder: "Factures",
+      condition: null,
+      disabled: false,
+      folderEnabled: enabled.includes("Factures"),
+    },
+  ],
+});
+
+let call: ReturnType<typeof vi.fn>;
+let add: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  call = vi.fn(async (_path: string, opts?: { method?: string; body?: { folders: string[] } }) =>
+    state(opts?.method === "PUT" ? (opts.body?.folders ?? []) : [])
+  );
+  add = vi.fn();
+  vi.stubGlobal("useApi", () => ({ call }));
+  vi.stubGlobal("useApiError", () => ({ apiErrorMessage: (err: unknown) => String(err) }));
+  vi.stubGlobal("useToast", () => ({ add }));
+  vi.stubGlobal("useAutosave", (fn: () => Promise<void>) => fn);
+});
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("useMailboxAutoroute", () => {
+  it("reads the folders and the rules of the mailbox, every folder off", async () => {
+    const { folders, rules, loading } = useMailboxAutoroute(() => 5);
+    await settle();
+    expect(call).toHaveBeenCalledWith("/my-space/recipients/5/autoroute");
+    expect(loading.value).toBe(false);
+    expect(folders.value.map((f) => f.enabled)).toEqual([false, false]);
+    expect(rules.value[0]?.folderEnabled).toBe(false);
+  });
+
+  it("saves the whole list of the folders switched on, then shows the server's answer", async () => {
+    const { folders, rules, toggle } = useMailboxAutoroute(() => 5);
+    await settle();
+    toggle("Factures", true);
+    await settle();
+    expect(call).toHaveBeenLastCalledWith("/my-space/recipients/5/autoroute", {
+      method: "PUT",
+      body: { folders: ["Factures"] },
+    });
+    expect(folders.value[0]).toEqual({ name: "Factures", enabled: true });
+    expect(rules.value[0]?.folderEnabled).toBe(true);
+    expect(add).toHaveBeenCalledWith({ title: "myspace.autoroute.saved", color: "success" });
+  });
+
+  it("ignores the answer to a save sent before the last flip", async () => {
+    let answer: (value: MailboxAutoroute) => void = () => undefined;
+    const { folders, toggle } = useMailboxAutoroute(() => 5);
+    await settle();
+    call.mockImplementationOnce(() => new Promise<MailboxAutoroute>((resolve) => (answer = resolve)));
+    toggle("Factures", true);
+    toggle("Été/Août", true);
+    answer(state(["Factures"]));
+    await settle();
+    expect(folders.value.map((f) => f.enabled)).toEqual([true, true]);
+  });
+
+  it("reports a refused save until dismissed and reloads what the server holds", async () => {
+    const { folders, toggle } = useMailboxAutoroute(() => 5);
+    await settle();
+    call.mockRejectedValueOnce(new Error("refused"));
+    toggle("Factures", true);
+    await settle();
+    expect(add).toHaveBeenCalledWith({
+      title: "myspace.autoroute.saveFailed",
+      description: "Error: refused",
+      color: "error",
+      duration: 0,
+    });
+    expect(folders.value[0]?.enabled).toBe(false);
+  });
+
+  it("says when the mailbox could not be read", async () => {
+    call.mockRejectedValueOnce(new Error("down"));
+    const { loadFailed, folders } = useMailboxAutoroute(() => 5);
+    await settle();
+    expect(loadFailed.value).toBe(true);
+    expect(folders.value).toEqual([]);
+  });
+});

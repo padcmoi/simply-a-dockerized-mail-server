@@ -24,6 +24,7 @@ const ICONS: [prefix: string, icon: string][] = [
   ["dmarc", "i-lucide-mail-search"],
   ["postfix", "i-lucide-send"],
   ["protection", "i-lucide-shield-check"],
+  ["autoroute", "i-lucide-route"],
 ];
 
 // A dot is a path separator for vue-i18n, so the action's dots are written as

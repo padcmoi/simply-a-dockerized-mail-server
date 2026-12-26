@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - feat(autorouter): moving a mail out of the Inbox writes or changes the sender's AUTOROUTER rule only when the destination folder is listed in the mailbox's sieve/autoroute.folders, which no mailbox has until its owner opens folders to auto-routing, and undoing a rule by moving a mail back to the Inbox is unchanged (26-12-2026)
 - feat(api): `GET /my-space/recipients/:id/autoroute` answers, for a mailbox the caller owns, its folders that can take auto-routing with the ones enabled and the AUTOROUTER rules of its active Sieve script with their sender, folder, condition when rewritten and disabled state, and `PUT` replaces the enabled folders, refused with `autoroute.unknownFolder` for a folder the mailbox does not have or a system folder, and journaled as `autoroute.folders-updated` (26-12-2026)
+- feat(ui): in My space, the page of an owned mailbox lists its folders with an auto-routing switch each, all off until the owner turns one on and saved as one list once the flips settle, and below them the mailbox's AUTOROUTER rules, sender to folder, marked when the folder is not open to auto-routing, the condition was rewritten in the webmail or the rule is disabled (26-12-2026)
 
 ## [2.1.1] - 2026-12-26
 
