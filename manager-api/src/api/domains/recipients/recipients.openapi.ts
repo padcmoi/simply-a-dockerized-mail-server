@@ -1,5 +1,10 @@
 import { applyDecorators } from "@nestjs/common";
-import { ApiBody, ApiOperation, ApiParam, ApiResponse, ApiSecurity, ApiTags } from "@nestjs/swagger";
+import { ApiBody, ApiOkResponse, ApiOperation, ApiParam, ApiResponse, ApiSecurity, ApiTags } from "@nestjs/swagger";
+import {
+  AUTOROUTE_EXAMPLE,
+  AUTOROUTE_STATE_DESCRIPTION,
+  AUTOROUTE_UPDATE_DESCRIPTION,
+} from "../../../core/autoroute/autoroute.openapi";
 import { ApiPaginationQuery, paginatedExample } from "../../../core/common/pagination.openapi";
 import { RECIPIENTS_SEARCHABLE_COLUMNS, RECIPIENTS_SORTABLE_COLUMNS } from "./recipients.service";
 
@@ -260,6 +265,43 @@ export const UpdateRecipientDocs = () =>
       description:
         "Missing permission recipients:access or recipients:edit-recipient for this domain, or target is postmaster@<domain> (which cannot be modified)",
       schema: { example: { statusCode: 403, message: "postmaster@ is managed automatically and cannot be modified" } },
+    }),
+    ApiResponse({
+      status: 404,
+      description: "Parent domain not found, or recipient not found in this domain",
+      schema: { example: { statusCode: 404, message: "Recipient #1 not found in example.com" } },
+    })
+  );
+
+export const GetRecipientAutorouteDocs = () =>
+  applyDecorators(
+    ApiParam({ name: "id", type: Number, example: 1, description: "virtual_users.id" }),
+    ApiOperation({ summary: "Read the auto-routing of a recipient", description: AUTOROUTE_STATE_DESCRIPTION }),
+    ApiOkResponse({ schema: { example: AUTOROUTE_EXAMPLE } }),
+    ApiResponse({
+      status: 404,
+      description: "Parent domain not found, or recipient not found in this domain",
+      schema: { example: { statusCode: 404, message: "Recipient #1 not found in example.com" } },
+    })
+  );
+
+export const UpdateRecipientAutorouteDocs = () =>
+  applyDecorators(
+    ApiParam({ name: "id", type: Number, example: 1, description: "virtual_users.id" }),
+    ApiOperation({
+      summary: "Choose the folders of a recipient that take auto-routing",
+      description: AUTOROUTE_UPDATE_DESCRIPTION,
+    }),
+    ApiBody({ schema: { example: { folders: ["Factures"] } } }),
+    ApiOkResponse({ schema: { example: AUTOROUTE_EXAMPLE } }),
+    ApiResponse({
+      status: 400,
+      description: "Body validation failed, or a folder the mailbox does not have or a system folder (`autoroute.unknownFolder`)",
+    }),
+    ApiResponse({
+      status: 403,
+      description:
+        "Missing permission recipients:access or recipients:edit-recipient for this domain, the recipient is protected, or it is postmaster@ or dmarc_reports@ (managed automatically)",
     }),
     ApiResponse({
       status: 404,

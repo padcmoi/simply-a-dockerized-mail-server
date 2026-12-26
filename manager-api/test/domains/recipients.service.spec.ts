@@ -13,6 +13,7 @@ import type { MailStorageService } from "../../src/core/mail-storage/mail-storag
 import type { DelegationsService } from "../../src/api/domains/delegations/delegations.service";
 import { type Loose, providerMock, repoMock } from "../helpers/mocks";
 import type { ActivityLogService } from "../../src/core/activity/activity-log.service";
+import type { AutorouteService } from "../../src/core/autoroute/autoroute.service";
 
 // No openssl process is spawned: the crypt helper is replaced with a
 // deterministic, synchronous double so a saved `password` is assertable.
@@ -59,6 +60,8 @@ describe("RecipientsService", () => {
   let accounts: Loose<Repository<Account>>;
   let storage: Loose<MailStorageService>;
   let delegations: Loose<DelegationsService>;
+  let activity: Loose<ActivityLogService>;
+  let autoroutes: Loose<AutorouteService>;
   let qb: ReturnType<typeof makeQb>;
   let svc: RecipientsService;
 
@@ -78,7 +81,9 @@ describe("RecipientsService", () => {
     accounts = repoMock<Account>();
     storage = providerMock<MailStorageService>({ removeRecipient: vi.fn() });
     delegations = providerMock<DelegationsService>({ reservedForAccountsBytes: vi.fn(async () => 0) });
-    svc = new RecipientsService(recipients, domains, recipientQuotas, accounts, storage, delegations, activityMock());
+    activity = activityMock();
+    autoroutes = providerMock<AutorouteService>({ state: vi.fn(), setEnabledFolders: vi.fn() });
+    svc = new RecipientsService(recipients, domains, recipientQuotas, accounts, storage, delegations, activity, autoroutes);
   });
 
   describe("resolveDomain", () => {
@@ -433,6 +438,74 @@ describe("RecipientsService", () => {
       expect(recipientQuotas.findOne).not.toHaveBeenCalled();
       expect(domains.findOne).not.toHaveBeenCalled();
       expect(recipients.save.mock.calls[0][0]).toMatchObject({ active: 0 });
+    });
+  });
+
+  describe("autoroute", () => {
+    const row = (over: Record<string, unknown> = {}) => ({
+      id: 5,
+      email: "jdoe@example.com",
+      domain: FQDN,
+      maildir: "example.com/jdoe/",
+      ...over,
+    });
+    const state = {
+      folders: [
+        { name: "Factures", enabled: true },
+        { name: "Perso", enabled: false },
+      ],
+      rules: [{ sender: "a@b.fr", folder: "Factures", condition: null, disabled: false, folderEnabled: true }],
+    };
+
+    it("reads the auto-routing of a recipient of the domain from its maildir", async () => {
+      recipients.findOne.mockResolvedValue(row());
+      autoroutes.state.mockResolvedValue(state);
+
+      expect(await svc.autoroute(5, FQDN)).toEqual(state);
+      expect(recipients.findOne).toHaveBeenCalledWith({ where: { id: 5, domain: FQDN } });
+      expect(autoroutes.state).toHaveBeenCalledWith("example.com/jdoe/");
+    });
+
+    it("404s and touches no file for a recipient outside the domain", async () => {
+      recipients.findOne.mockResolvedValue(null);
+      const read = await rejection(svc.autoroute(5, FQDN));
+      const write = await rejection(svc.setAutorouteFolders(5, FQDN, ["Factures"]));
+      expect((read as ApiError).getStatus()).toBe(404);
+      expect((write as ApiError).getStatus()).toBe(404);
+      expect(autoroutes.state).not.toHaveBeenCalled();
+      expect(autoroutes.setEnabledFolders).not.toHaveBeenCalled();
+    });
+
+    it("writes the folders, then journals the ones left enabled", async () => {
+      recipients.findOne.mockResolvedValue(row());
+      autoroutes.setEnabledFolders.mockResolvedValue(state);
+
+      expect(await svc.setAutorouteFolders(5, FQDN, ["Factures"])).toEqual(state);
+      expect(autoroutes.setEnabledFolders).toHaveBeenCalledWith("example.com/jdoe/", ["Factures"]);
+      expect(activity.record).toHaveBeenCalledWith({
+        action: "autoroute.folders-updated",
+        entity: { type: "recipient", id: 5, label: "jdoe@example.com" },
+        details: { folders: ["Factures"] },
+      });
+    });
+
+    it("403s (postmasterImmutable / dmarcReportsImmutable) for the mailboxes managed automatically", async () => {
+      recipients.findOne.mockResolvedValueOnce(row({ email: `postmaster@${FQDN}` }));
+      const postmaster = await rejection(svc.setAutorouteFolders(5, FQDN, []));
+      recipients.findOne.mockResolvedValueOnce(row({ email: `dmarc_reports@${FQDN}` }));
+      const dmarc = await rejection(svc.setAutorouteFolders(5, FQDN, []));
+      expect((postmaster as ApiError).getResponse()).toMatchObject({ code: "recipients.postmasterImmutable" });
+      expect((dmarc as ApiError).getResponse()).toMatchObject({ code: "recipients.dmarcReportsImmutable" });
+      expect((dmarc as ApiError).getStatus()).toBe(403);
+      expect(autoroutes.setEnabledFolders).not.toHaveBeenCalled();
+    });
+
+    it("journals nothing when the folders are refused", async () => {
+      recipients.findOne.mockResolvedValue(row());
+      autoroutes.setEnabledFolders.mockRejectedValue(new Error("unknown folder"));
+
+      await expect(svc.setAutorouteFolders(5, FQDN, ["Nope"])).rejects.toThrow("unknown folder");
+      expect(activity.record).not.toHaveBeenCalled();
     });
   });
 

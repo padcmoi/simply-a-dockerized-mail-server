@@ -47,22 +47,5 @@ export const updateMyAliasSchema = z
     message: "Provide a destination or a validity date to update",
   });
 
-// The folders of an owned mailbox that take auto-routing, the whole list at
-// once; every name is checked against the mailbox's folders in AutorouteService.
-export const updateMyAutorouteSchema = z
-  .object({
-    folders: z
-      .array(
-        z
-          .string()
-          .min(1)
-          .max(255)
-          .regex(/^[^\r\n]+$/, "A folder name holds no line break")
-      )
-      .max(1000),
-  })
-  .strict();
-
 export type UpdateMyRecipientDto = z.infer<typeof updateMyRecipientSchema>;
 export type UpdateMyAliasDto = z.infer<typeof updateMyAliasSchema>;
-export type UpdateMyAutorouteDto = z.infer<typeof updateMyAutorouteSchema>;

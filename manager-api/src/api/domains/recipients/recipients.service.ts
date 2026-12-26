@@ -13,6 +13,7 @@ import { MailStorageService } from "../../../core/mail-storage/mail-storage.serv
 import { DelegationsService } from "../delegations/delegations.service";
 import { CreateRecipientDto, UpdateRecipientDto } from "./recipients.validation";
 import { ActivityLogService } from "../../../core/activity/activity-log.service";
+import { AutorouteService } from "../../../core/autoroute/autoroute.service";
 
 const UNBOUNDED_START_DATE = "1970-01-01";
 
@@ -98,7 +99,8 @@ export class RecipientsService {
     private readonly accounts: Repository<Account>,
     private readonly storage: MailStorageService,
     private readonly delegations: DelegationsService,
-    private readonly activity: ActivityLogService
+    private readonly activity: ActivityLogService,
+    private readonly autoroutes: AutorouteService
   ) {}
 
   // Assign this recipient to an account. A recipient belongs to at most one
@@ -231,6 +233,27 @@ export class RecipientsService {
       ownerEmail: await this.resolveOwnerEmail(found.ownerId),
       reserved: reservedLocalPartOf(found.email, domain),
     };
+  }
+
+  async autoroute(id: number, domain: string) {
+    const recipient = await this.get(id, domain);
+    return this.autoroutes.state(recipient.maildir);
+  }
+
+  async setAutorouteFolders(id: number, domain: string, folders: string[]) {
+    const recipient = await this.get(id, domain);
+    const reserved = reservedLocalPartOf(recipient.email, domain);
+    if (reserved) {
+      const { code, message } = RESERVED_ERRORS[reserved].immutable;
+      throw new ApiError(HttpStatus.FORBIDDEN, code, message);
+    }
+    const state = await this.autoroutes.setEnabledFolders(recipient.maildir, folders);
+    await this.activity.record({
+      action: "autoroute.folders-updated",
+      entity: { type: "recipient", id: recipient.id, label: recipient.email },
+      details: { folders: state.folders.filter((folder) => folder.enabled).map((folder) => folder.name) },
+    });
+    return state;
   }
 
   // The domain's own quota is the hard ceiling on what its recipients may
