@@ -245,7 +245,18 @@ describe("RecipientsController (e2e: auth + ACL + behavior)", () => {
         .send({ folders: ["Factures"] })
         .expect(200);
       expect(res.body).toEqual(state);
-      expect(svc.setAutorouteFolders).toHaveBeenCalledWith(5, FQDN, ["Factures"]);
+      expect(svc.setAutorouteFolders).toHaveBeenCalledWith(5, FQDN, ["Factures"], []);
+    });
+
+    it("forwards the folders switched off whose rules go with them", async () => {
+      svc.resolveDomain.mockResolvedValueOnce(FQDN);
+      svc.setAutorouteFolders.mockResolvedValueOnce(state);
+      await api()
+        .put(`${base}/5/autoroute`)
+        .set("Authorization", root())
+        .send({ folders: [], deleteRulesOf: ["Factures"] })
+        .expect(200);
+      expect(svc.setAutorouteFolders).toHaveBeenCalledWith(5, FQDN, [], ["Factures"]);
     });
 
     it("reads with recipients:view-recipient, writes only with recipients:edit-recipient", async () => {

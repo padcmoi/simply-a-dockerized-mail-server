@@ -196,13 +196,13 @@ describe("MySpaceController (e2e: auth + behavior)", () => {
         .set("Authorization", user())
         .send({ folders: ["Factures", "Été/Août"] })
         .expect(200);
-      expect(svc.setAutorouteFolders).toHaveBeenCalledWith(USER.id, 5, ["Factures", "Été/Août"]);
+      expect(svc.setAutorouteFolders).toHaveBeenCalledWith(USER.id, 5, ["Factures", "Été/Août"], []);
     });
 
     it("PUT accepts an empty list, which turns every folder off", async () => {
       svc.setAutorouteFolders.mockResolvedValueOnce({ folders: [], rules: [] });
       await api().put(`${base}/recipients/5/autoroute`).set("Authorization", user()).send({ folders: [] }).expect(200);
-      expect(svc.setAutorouteFolders).toHaveBeenCalledWith(USER.id, 5, []);
+      expect(svc.setAutorouteFolders).toHaveBeenCalledWith(USER.id, 5, [], []);
     });
 
     it("PUT: 400 on a missing list, a name with a line break or an unknown field, service untouched", async () => {

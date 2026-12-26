@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
-import { AutorouteService, parseAutorouteRules } from "../../src/core/autoroute/autoroute.service";
+import { AutorouteService, parseAutorouteRules, withoutFolderRules } from "../../src/core/autoroute/autoroute.service";
 import { decodeMaildirFolder, decodeModifiedUtf7 } from "../../src/core/autoroute/modified-utf7";
 import { ApiError } from "../../src/core/common/api-error";
 
@@ -85,6 +85,42 @@ describe("parseAutorouteRules", () => {
   });
 });
 
+describe("withoutFolderRules", () => {
+  const script = [
+    'require ["fileinto"];',
+    "",
+    generated("Factures", "billing@example.com"),
+    "# rule:[hand made]",
+    'if header :contains "Subject" "x"',
+    "{",
+    '\tfileinto "Factures";',
+    "}",
+    generated("Été/Août", "news@example.org"),
+    generated("Factures", "shop@example.net"),
+    "",
+  ].join("\r\n");
+
+  it("drops every AUTOROUTER rule filing into the folders, and only those, keeping CRLF", () => {
+    const { text, removed } = withoutFolderRules(script, new Set(["Factures"]));
+    expect(removed).toBe(2);
+    expect(parseAutorouteRules(text)).toEqual([
+      { sender: "news@example.org", folder: "Été/Août", condition: null, disabled: false },
+    ]);
+    expect(text).toContain('# rule:[hand made]\r\nif header :contains "Subject" "x"\r\n{\r\n\tfileinto "Factures";\r\n}');
+    expect(text.replace(/\r\n/g, "")).not.toContain("\n");
+  });
+
+  it("follows the folder a rule files into when the webmail changed it", () => {
+    const moved = generated("Factures", "billing@example.com").replace('fileinto "Factures"', 'fileinto "Archives/2026"');
+    expect(withoutFolderRules(moved, new Set(["Archives/2026"])).removed).toBe(1);
+    expect(withoutFolderRules(moved, new Set(["Factures"])).removed).toBe(0);
+  });
+
+  it("leaves the script as it was when no rule files into the folders", () => {
+    expect(withoutFolderRules(script, new Set(["Perso"]))).toEqual({ text: script, removed: 0 });
+  });
+});
+
 describe("AutorouteService", () => {
   let volume: string;
   let home: string;
@@ -137,7 +173,7 @@ describe("AutorouteService", () => {
     });
 
     it("writes the enabled folders, one per line, as the owner of the mailbox", async () => {
-      const state = await svc.setEnabledFolders(MAILDIR, ["Été/Août", "Factures", "Factures"]);
+      const { state, deletedRules } = await svc.setEnabledFolders(MAILDIR, ["Été/Août", "Factures", "Factures"]);
       const file = join(home, "sieve", "autoroute.folders");
 
       expect(await readFile(file, "utf8")).toBe("Été/Août\nFactures\n");
@@ -147,11 +183,12 @@ describe("AutorouteService", () => {
         { name: "Été/Août", enabled: true },
         { name: "Factures", enabled: true },
       ]);
+      expect(deletedRules).toBe(0);
     });
 
     it("removes the file when no folder stays enabled", async () => {
       await svc.setEnabledFolders(MAILDIR, ["Factures"]);
-      const state = await svc.setEnabledFolders(MAILDIR, []);
+      const { state } = await svc.setEnabledFolders(MAILDIR, []);
 
       await expect(stat(join(home, "sieve", "autoroute.folders"))).rejects.toThrow();
       expect(state.folders.every((f) => !f.enabled)).toBe(true);
@@ -165,6 +202,97 @@ describe("AutorouteService", () => {
         expect(err).toMatchObject({ response: { code: "autoroute.unknownFolder", params: { folder: name } } });
       }
       await expect(stat(join(home, "sieve", "autoroute.folders"))).rejects.toThrow();
+    });
+  });
+
+  describe("deleting the rules of folders switched off", () => {
+    beforeEach(async () => {
+      await folder(".Factures");
+      await folder(".Perso");
+      await mkdir(join(home, "sieve"));
+      await writeFile(
+        join(home, "sieve", "roundcube.sieve"),
+        ['require ["fileinto"];', generated("Factures", "a@b.fr"), generated("Perso", "c@d.fr"), ""].join("\r\n")
+      );
+      await writeFile(join(home, "sieve", "roundcube.svbin"), "compiled");
+      await symlink("sieve/roundcube.sieve", join(home, ".dovecot.sieve"));
+    });
+
+    it("deletes their AUTOROUTER rules from the active script and drops its compiled binary", async () => {
+      await svc.setEnabledFolders(MAILDIR, ["Factures", "Perso"]);
+      const { state, deletedRules } = await svc.setEnabledFolders(MAILDIR, ["Perso"], ["Factures"]);
+
+      expect(deletedRules).toBe(1);
+      expect(state.rules).toEqual([{ sender: "c@d.fr", folder: "Perso", condition: null, disabled: false, folderEnabled: true }]);
+      const script = join(home, "sieve", "roundcube.sieve");
+      const [written, owner] = await Promise.all([stat(script), stat(home)]);
+      expect([written.uid, written.gid]).toEqual([owner.uid, owner.gid]);
+      expect(await readFile(script, "utf8")).toContain("\r\n");
+      await expect(stat(join(home, "sieve", "roundcube.svbin"))).rejects.toThrow();
+    });
+
+    it("leaves the script and its binary alone when nothing is to delete", async () => {
+      const before = await readFile(join(home, "sieve", "roundcube.sieve"), "utf8");
+      const { deletedRules } = await svc.setEnabledFolders(MAILDIR, [], ["Nope"]);
+
+      expect(deletedRules).toBe(0);
+      expect(await readFile(join(home, "sieve", "roundcube.sieve"), "utf8")).toBe(before);
+      expect(await readFile(join(home, "sieve", "roundcube.svbin"), "utf8")).toBe("compiled");
+    });
+  });
+
+  describe("prune", () => {
+    const script = () => join(home, "sieve", "roundcube.sieve");
+
+    beforeEach(async () => {
+      await folder(".Factures");
+      await folder(".test1");
+      await mkdir(join(home, "sieve"));
+      await writeFile(
+        script(),
+        [
+          'require ["fileinto"];',
+          generated("Factures", "a@b.fr"),
+          generated("test1", "c@d.fr"),
+          generated("test2", "e@f.fr"),
+          generated("test2", "g@h.fr"),
+          generated("INBOX", "i@j.fr"),
+          "",
+        ].join("\r\n")
+      );
+      await writeFile(join(home, "sieve", "roundcube.svbin"), "compiled");
+      await symlink("sieve/roundcube.sieve", join(home, ".dovecot.sieve"));
+      await svc.setEnabledFolders(MAILDIR, ["Factures", "test1"]);
+    });
+
+    it("deletes the rules of a folder no longer on disk and unlists it, keeping INBOX and the folders still there", async () => {
+      await rm(join(home, ".test1"), { recursive: true });
+
+      expect(await svc.prune(MAILDIR)).toEqual({ deletedRules: 3, droppedFolders: 1 });
+      expect(await readFile(join(home, "sieve", "autoroute.folders"), "utf8")).toBe("Factures\n");
+      expect((await svc.state(MAILDIR)).rules.map((rule) => rule.folder)).toEqual(["Factures", "INBOX"]);
+      await expect(stat(join(home, "sieve", "roundcube.svbin"))).rejects.toThrow();
+    });
+
+    it("removes the enabled list once its last folder is gone", async () => {
+      await svc.setEnabledFolders(MAILDIR, ["test1"]);
+      await rm(join(home, ".test1"), { recursive: true });
+
+      expect(await svc.prune(MAILDIR)).toMatchObject({ droppedFolders: 1 });
+      await expect(stat(join(home, "sieve", "autoroute.folders"))).rejects.toThrow();
+    });
+
+    it("changes nothing a second time", async () => {
+      await svc.prune(MAILDIR);
+      const before = await readFile(script(), "utf8");
+
+      expect(await svc.prune(MAILDIR)).toEqual({ deletedRules: 0, droppedFolders: 0 });
+      expect(await readFile(script(), "utf8")).toBe(before);
+    });
+
+    it("leaves a mailbox without a home alone", async () => {
+      await rm(home, { recursive: true });
+      expect(await svc.prune(MAILDIR)).toEqual({ deletedRules: 0, droppedFolders: 0 });
     });
   });
 

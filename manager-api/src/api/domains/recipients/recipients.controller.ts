@@ -85,7 +85,7 @@ export class RecipientsController {
   ) {
     const domain = await this.svc.resolveDomain(domainId);
     await this.protection.assertUnprotected("recipient", id);
-    return this.svc.setAutorouteFolders(id, domain, body.folders);
+    return this.svc.setAutorouteFolders(id, domain, body.folders, body.deleteRulesOf ?? []);
   }
 
   @Post()

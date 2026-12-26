@@ -100,7 +100,7 @@ export class MySpaceController {
     @Body(new ZodValidationPipe(updateAutorouteSchema)) body: UpdateAutorouteDto
   ) {
     await this.protection.assertUnprotected("recipient", id);
-    return this.svc.setAutorouteFolders(req.user.id, id, body.folders);
+    return this.svc.setAutorouteFolders(req.user.id, id, body.folders, body.deleteRulesOf ?? []);
   }
 
   @Get("aliases/:id")

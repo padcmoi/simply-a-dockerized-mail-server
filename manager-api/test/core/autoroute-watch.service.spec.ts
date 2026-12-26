@@ -21,7 +21,7 @@ describe("AutorouteWatchService", () => {
     recipients = repoMock<VirtualUser>();
     domains = repoMock<VirtualDomain>();
     cpg = cpgMock();
-    autoroutes = providerMock<AutorouteService>({ state: vi.fn() });
+    autoroutes = providerMock<AutorouteService>({ state: vi.fn(), prune: vi.fn() });
     svc = new AutorouteWatchService(recipients, domains, cpg, autoroutes);
     recipients.findOne.mockResolvedValue(RECIPIENT);
     domains.findOne.mockResolvedValue(DOMAIN);
@@ -66,16 +66,20 @@ describe("AutorouteWatchService", () => {
   });
 
   describe("stateOf", () => {
-    it("reads the auto-routing of the recipient from its maildir", async () => {
+    it("prunes the rules and folders gone from the mailbox, then reads its auto-routing", async () => {
       const state = { folders: [{ name: "test123", enabled: false }], rules: [] };
+      autoroutes.prune.mockResolvedValue({ deletedRules: 0, droppedFolders: 0 });
       autoroutes.state.mockResolvedValue(state);
       await expect(svc.stateOf(1)).resolves.toEqual(state);
+      expect(autoroutes.prune).toHaveBeenCalledWith("example.com/jdoe/");
       expect(autoroutes.state).toHaveBeenCalledWith("example.com/jdoe/");
+      expect(autoroutes.prune.mock.invocationCallOrder[0]).toBeLessThan(autoroutes.state.mock.invocationCallOrder[0] ?? 0);
     });
 
     it("serves nothing once the recipient is gone", async () => {
       recipients.findOne.mockResolvedValue(null);
       await expect(svc.stateOf(1)).resolves.toBeNull();
+      expect(autoroutes.prune).not.toHaveBeenCalled();
       expect(autoroutes.state).not.toHaveBeenCalled();
     });
   });
