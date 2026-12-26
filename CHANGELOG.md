@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(autorouter): the hooks that write or undo an AUTOROUTER rule take the mailbox's flock on sieve/.autoroute.lock, the one the manager takes, before they rewrite the active Sieve script, and write their temporary file beside it, so a rule written while the manager rewrites the script is no longer lost and no reader sees half a script (26-12-2026)
 - fix(api): a folder renamed from a mail client keeps its AUTOROUTER rules and its switch under its new name, found again by its Dovecot GUID, instead of losing them, one thrown into the Trash loses them, the manager rewrites the auto-routing files under the mailbox's flock with temporary files of its own, and every change the sweep makes is journaled as autoroute.synced and, when a rule moved or went, noticed to the mailbox by postmaster (26-12-2026)
+- fix(ui): the journal reads the lines of the auto-routing sweep, autoroute.synced, as a sentence instead of the raw action name (26-12-2026)
 
 ## [2.1.1] - 2026-12-26
 

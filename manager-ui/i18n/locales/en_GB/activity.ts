@@ -90,6 +90,7 @@ export default {
     "backup_download-requested": "Backup archive download",
     "backup_retrieval-requested": "Backup archive downloaded from off-site",
     "autoroute_folders-updated": "Auto-routing folders changed",
+    autoroute_synced: "Auto-routing followed the folders",
   },
   event: {
     auth_login: "Signed in",
@@ -147,5 +148,6 @@ export default {
     "backup_download-requested": "Asked to download the archive {label}",
     "backup_retrieval-requested": "Asked to download the archive {label} straight from {from}",
     "autoroute_folders-updated": "Changed the folders of {label} open to auto-routing",
+    autoroute_synced: "The auto-routing of {label} followed folders renamed or deleted",
   },
 } satisfies Locales["activity"];
