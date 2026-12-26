@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - feat(ui): each folder of the auto-routing shows the number of its AUTOROUTER rules in a badge, and switching off a folder that has some asks for a confirmation, then deletes them with the save (26-12-2026)
 - feat(ui): a Switch all off button in the header of the auto-routing folders switches every folder off and deletes every AUTOROUTER rule of the mailbox, after a 10-click confirmation (26-12-2026)
 
+### Fixed
+
+- fix(autorouter): the hooks that write or undo an AUTOROUTER rule take the mailbox's flock on sieve/.autoroute.lock, the one the manager takes, before they rewrite the active Sieve script, and write their temporary file beside it, so a rule written while the manager rewrites the script is no longer lost and no reader sees half a script (26-12-2026)
+
 ## [2.1.1] - 2026-12-26
 
 ### Fixed
