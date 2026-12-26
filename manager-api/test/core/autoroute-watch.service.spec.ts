@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { AutorouteJanitorService } from "../../src/core/autoroute/autoroute-janitor.service";
 import { AutorouteWatchService } from "../../src/core/autoroute/autoroute-watch.service";
 import type { AutorouteService } from "../../src/core/autoroute/autoroute.service";
 import { VirtualDomain } from "../../src/core/entities/virtual-domain.entity";
@@ -15,14 +16,16 @@ describe("AutorouteWatchService", () => {
   let domains: Loose<Repository<VirtualDomain>>;
   let cpg: CpgMock;
   let autoroutes: Loose<AutorouteService>;
+  let janitor: Loose<AutorouteJanitorService>;
   let svc: AutorouteWatchService;
 
   beforeEach(() => {
     recipients = repoMock<VirtualUser>();
     domains = repoMock<VirtualDomain>();
     cpg = cpgMock();
-    autoroutes = providerMock<AutorouteService>({ state: vi.fn(), prune: vi.fn() });
-    svc = new AutorouteWatchService(recipients, domains, cpg, autoroutes);
+    autoroutes = providerMock<AutorouteService>({ state: vi.fn() });
+    janitor = providerMock<AutorouteJanitorService>({ tidy: vi.fn() });
+    svc = new AutorouteWatchService(recipients, domains, cpg, autoroutes, janitor);
     recipients.findOne.mockResolvedValue(RECIPIENT);
     domains.findOne.mockResolvedValue(DOMAIN);
     cpg.guard.assertOne.global.mockImplementation(forbidden);
@@ -66,20 +69,20 @@ describe("AutorouteWatchService", () => {
   });
 
   describe("stateOf", () => {
-    it("prunes the rules and folders gone from the mailbox, then reads its auto-routing", async () => {
+    it("tidies the folders renamed or deleted from the mailbox, then reads its auto-routing", async () => {
       const state = { folders: [{ name: "test123", enabled: false }], rules: [] };
-      autoroutes.prune.mockResolvedValue({ deletedRules: 0, droppedFolders: 0 });
+      janitor.tidy.mockResolvedValue({ renamed: [], deleted: [], unlisted: [] });
       autoroutes.state.mockResolvedValue(state);
       await expect(svc.stateOf(1)).resolves.toEqual(state);
-      expect(autoroutes.prune).toHaveBeenCalledWith("example.com/jdoe/");
+      expect(janitor.tidy).toHaveBeenCalledWith(RECIPIENT);
       expect(autoroutes.state).toHaveBeenCalledWith("example.com/jdoe/");
-      expect(autoroutes.prune.mock.invocationCallOrder[0]).toBeLessThan(autoroutes.state.mock.invocationCallOrder[0] ?? 0);
+      expect(janitor.tidy.mock.invocationCallOrder[0]).toBeLessThan(autoroutes.state.mock.invocationCallOrder[0] ?? 0);
     });
 
     it("serves nothing once the recipient is gone", async () => {
       recipients.findOne.mockResolvedValue(null);
       await expect(svc.stateOf(1)).resolves.toBeNull();
-      expect(autoroutes.prune).not.toHaveBeenCalled();
+      expect(janitor.tidy).not.toHaveBeenCalled();
       expect(autoroutes.state).not.toHaveBeenCalled();
     });
   });

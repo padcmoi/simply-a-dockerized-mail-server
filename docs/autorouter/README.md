@@ -112,11 +112,44 @@ Each folder of the list shows the number of its `AUTOROUTER` rules in a
 badge. **Switch all off**, in the header of the list, switches every
 folder off and deletes every `AUTOROUTER` rule of the mailbox, whatever
 folder it files into, after a 10-click confirmation (one `PUT` with
-`folders: []` and every such folder in `deleteRulesOf`). A folder deleted or renamed from a mail client takes its rules
-and its place in the file with it: a sweep of every mailbox runs every
-minute in `manager-api` (`AutorouteJanitorService`), and an open page
-runs the same pruning before each live refresh, so the change shows
-within a few seconds. `INBOX` is never treated as gone.
+`folders: []` and every such folder in `deleteRulesOf`).
+
+## Folders renamed or deleted from a mail client
+
+A sweep of every mailbox runs every minute in `manager-api`
+(`AutorouteJanitorService`), and an open page runs the same one before
+each live refresh, so a change shows within a few seconds:
+
+- **Renamed or moved**: the folder's rules and its switch follow it to its
+  new name (marker and `fileinto` rewritten). Dovecot keeps a folder's
+  GUID across a rename, the `G` field heading its `dovecot-uidlist`; the
+  manager remembers the GUID of every folder the rules and the enabled
+  list name in `~/sieve/autoroute.guids` (`<guid>\t<name>` per line) and
+  finds the folder again under its new name.
+- **Deleted**, or thrown under `Trash`, `Junk`, `Deleted Messages` or
+  `Deleted Items` (how Thunderbird and Apple Mail delete a folder): its
+  rules are deleted and its name leaves the enabled list, where it would
+  come back enabled with a new folder of that name.
+- Each change is journaled as `autoroute.synced`, in the mailbox owner's
+  journal, and when a rule moved or went the mailbox receives a postmaster
+  notice like the hooks' ones ("Auto-routing to `<old>` now files into
+  `<new>`", "Folder `<folder>` is gone: its auto-routing filters are
+  deleted"), handed to the local Postfix (`AUTOROUTE_SMTP_HOST`,
+  `AUTOROUTE_SMTP_PORT`).
+- `INBOX` is never treated as gone; a mailbox with nothing to change is
+  only read.
+
+## One writer at a time
+
+The Dovecot hooks that write or undo a rule and the manager (switching a
+folder off, the sweep) rewrite the same active script. Each takes an
+exclusive `flock` on `~/sieve/.autoroute.lock` first and keeps it until its
+write is done, so none of them loses another's change. A hook waits at
+most 10 s, then writes anyway rather than lose the rule; the manager gives
+up after 10 s with an error. Both write a temporary file beside the script
+and rename it over, so a reader sees the old script or the new one, never
+half of it. Roundcube's own filter edits go through ManageSieve and are not
+part of this lock.
 
 The manager also lists every `AUTOROUTER` rule of the mailbox, sender
 and folder, read from the active script; rules are still edited and

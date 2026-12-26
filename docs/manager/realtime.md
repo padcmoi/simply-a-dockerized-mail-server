@@ -86,8 +86,8 @@ Three kinds of authorization:
   because ticket access is per row and a shared topic would otherwise leak
   private threads.
   `recipient-autoroute:<id>` (the folders and AUTOROUTER rules of a mailbox,
-  read from disk every 3 s, after the rules and enabled entries of folders
-  gone from the mailbox are pruned) lets in the mailbox's owner, root, the domain's
+  read from disk every 3 s, after the folders renamed or deleted from a mail
+  client are followed or pruned, see docs/autorouter) lets in the mailbox's owner, root, the domain's
   owner and an account holding `recipients:view-recipient` on its domain, the
   readers of its REST routes.
 
