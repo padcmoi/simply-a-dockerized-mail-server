@@ -211,9 +211,13 @@ describe("JwtAuthController (e2e: public + authenticated, no ACL)", () => {
       await api().get("/api/v1/auth/jwt/me/overview").set("Authorization", "Bearer nope").expect(401);
     });
     it("200 with a token: returns the caller's owned domains, recipients and aliases", async () => {
-      domainRepo.find.mockResolvedValueOnce([{ id: 5, domain: "ex.com", active: 1, quota: "0" }]);
-      virtualUserRepo.find.mockResolvedValueOnce([{ id: 9, email: "j@ex.com", domain: "ex.com", active: 0, quota: "100" }]);
-      virtualAliasRepo.find.mockResolvedValueOnce([{ id: 3, source: "c@ex.com", destination: "j@ex.com", domain: "ex.com" }]);
+      domainRepo.find.mockResolvedValueOnce([{ id: 5, domain: "ex.com", active: 1, isProtected: 1, quota: "0" }]);
+      virtualUserRepo.find.mockResolvedValueOnce([
+        { id: 9, email: "j@ex.com", domain: "ex.com", active: 0, isProtected: 0, quota: "100" },
+      ]);
+      virtualAliasRepo.find.mockResolvedValueOnce([
+        { id: 3, source: "c@ex.com", destination: "j@ex.com", domain: "ex.com", isProtected: 1 },
+      ]);
       recipientQuotaRepo.find.mockResolvedValueOnce([{ email: "j@ex.com", bytes: "42" }]);
       const res = await api()
         .get("/api/v1/auth/jwt/me/overview")
@@ -222,11 +226,13 @@ describe("JwtAuthController (e2e: public + authenticated, no ACL)", () => {
       expect(domainRepo.find).toHaveBeenCalledWith({ where: { ownerId: USER.id }, order: { domain: "ASC" } });
       expect(virtualUserRepo.find).toHaveBeenCalledWith({ where: { ownerId: USER.id }, order: { email: "ASC" } });
       expect(virtualAliasRepo.find).toHaveBeenCalledWith({ where: { ownerId: USER.id }, order: { source: "ASC" } });
-      expect(res.body.domains).toEqual([{ id: 5, domain: "ex.com", active: true, quota: "0" }]);
+      expect(res.body.domains).toEqual([{ id: 5, domain: "ex.com", active: true, protected: true, quota: "0" }]);
       expect(res.body.recipients).toEqual([
-        { id: 9, email: "j@ex.com", domain: "ex.com", active: false, quota: "100", usedBytes: "42" },
+        { id: 9, email: "j@ex.com", domain: "ex.com", active: false, protected: false, quota: "100", usedBytes: "42" },
       ]);
-      expect(res.body.aliases).toEqual([{ id: 3, source: "c@ex.com", destination: "j@ex.com", domain: "ex.com" }]);
+      expect(res.body.aliases).toEqual([
+        { id: 3, source: "c@ex.com", destination: "j@ex.com", domain: "ex.com", protected: true },
+      ]);
     });
   });
 

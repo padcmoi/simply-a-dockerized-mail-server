@@ -170,16 +170,19 @@ export const JwtMeOverviewDocs = () =>
       description:
         "Self-scoped: lists every `virtual_domains`, `virtual_users` and `virtual_aliases` row whose `owner_id` " +
         "is the caller (req.user.id). No permission beyond being authenticated; powers the personal space (/me) " +
-        "and the 'what you own' section of the profile page.",
+        "and the 'what you own' section of the profile page. `protected` says whether the row is protected " +
+        "against changes and deletion.",
     }),
     ApiResponse({
       status: 200,
       description: "Owned domains, recipients and aliases returned",
       schema: {
         example: {
-          domains: [{ id: 1, domain: "example.com", active: true, quota: "0" }],
-          recipients: [{ id: 1, email: "jane@example.com", domain: "example.com", active: true, quota: "0" }],
-          aliases: [{ id: 1, source: "contact@example.com", destination: "jane@example.com", domain: "example.com" }],
+          domains: [{ id: 1, domain: "example.com", active: true, protected: false, quota: "0" }],
+          recipients: [{ id: 1, email: "jane@example.com", domain: "example.com", active: true, protected: true, quota: "0" }],
+          aliases: [
+            { id: 1, source: "contact@example.com", destination: "jane@example.com", domain: "example.com", protected: false },
+          ],
         },
       },
     }),
