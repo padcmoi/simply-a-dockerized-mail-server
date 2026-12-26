@@ -36,11 +36,20 @@ fi
 [ -n "$ACTIVE_SCRIPT" ] || exit 0
 [ -f "$ACTIVE_SCRIPT" ] || exit 0
 
+# Same lock as auto-route-hooks/10-managesieve.sh and the manager, held until
+# this hook exits; past 10 s the rule is removed anyway rather than kept.
+mkdir -p "$SIEVE_DIR"
+# Opened read-only when another user owns it: flock needs no write access.
+LOCK_FILE="${SIEVE_DIR}/.autoroute.lock"
+if [ ! -e "$LOCK_FILE" ] || [ -w "$LOCK_FILE" ]; then exec 9>>"$LOCK_FILE"; else exec 9<"$LOCK_FILE"; fi
+trap 'rm -f "${TMP_NEW:-}" "${TMP_NORM:-}"' EXIT
+timeout 10 flock -x 9 || echo "10-managesieve: auto-routing lock not taken within 10 s for $USER" >&2
+
 PREFIX="# rule:[AUTOROUTER "
 SUFFIX=" ${FROM}]"
 
 TMP_NORM="$(mktemp)"
-TMP_NEW="$(mktemp)"
+TMP_NEW="$(mktemp "${SIEVE_DIR}/.autoroute.XXXXXX")"
 
 tr -d '\r' <"$ACTIVE_SCRIPT" >"$TMP_NORM"
 

@@ -45,6 +45,20 @@ DEFAULT_SCRIPT="${SIEVE_DIR}/${DEFAULT_NAME}.sieve"
 
 mkdir -p "$SIEVE_DIR"
 
+# The manager rewrites the same script (a folder switched off, a folder renamed
+# or deleted from a mail client) under flock on this file: one writer at a
+# time, or one of them loses the other's change. The lock is held until this
+# hook exits. Past 10 s the rule is written anyway rather than lost.
+# Opened read-only when another user owns it: flock needs no write access.
+LOCK_FILE="${SIEVE_DIR}/.autoroute.lock"
+if [ ! -e "$LOCK_FILE" ] || [ -w "$LOCK_FILE" ]; then exec 9>>"$LOCK_FILE"; else exec 9<"$LOCK_FILE"; fi
+trap 'rm -f "${TMP_STRIP:-}" "${TMP_REQ:-}" "${TMP_NEW:-}" "${TMP_NORM:-}"' EXIT
+timeout 10 flock -x 9 || echo "10-managesieve: auto-routing lock not taken within 10 s for $USER" >&2
+
+# Temporary files beside the script, so every `mv` onto it is a rename on the
+# same filesystem: a reader sees the old script or the new one, never half.
+tmp_beside() { mktemp "${SIEVE_DIR}/.autoroute.XXXXXX"; }
+
 # Resolve the active script. Fall back to the roundcube-managed name when
 # nothing is active yet so a freshly provisioned user gets a single script
 # that Roundcube can see and edit.
@@ -69,7 +83,7 @@ fi
 # parser's inner comment loop only handles `#` lines, so a `/*` line breaks
 # it out before reaching our rule and the rule never shows up in Filtres).
 if grep -q '^/\* empty script \*/' "$ACTIVE_SCRIPT"; then
-	TMP_STRIP="$(mktemp)"
+	TMP_STRIP="$(tmp_beside)"
 	grep -v '^/\* empty script \*/' "$ACTIVE_SCRIPT" >"$TMP_STRIP" || true
 	mv "$TMP_STRIP" "$ACTIVE_SCRIPT"
 fi
@@ -77,7 +91,7 @@ fi
 # Ensure require ["fileinto"]; is present at the top. We never edit existing
 # require lines, only prepend our own when nothing useful is there yet.
 if ! grep -Eq '^[[:space:]]*require[[:space:]]+\[[^]]*"fileinto"' "$ACTIVE_SCRIPT"; then
-	TMP_REQ="$(mktemp)"
+	TMP_REQ="$(tmp_beside)"
 	printf 'require ["fileinto"];\n\n' >"$TMP_REQ"
 	cat "$ACTIVE_SCRIPT" >>"$TMP_REQ"
 	mv "$TMP_REQ" "$ACTIVE_SCRIPT"
@@ -90,7 +104,7 @@ fi
 PREFIX="# rule:[AUTOROUTER "
 SUFFIX=" ${FROM}]"
 TMP_NORM="$(mktemp)"
-TMP_NEW="$(mktemp)"
+TMP_NEW="$(tmp_beside)"
 
 # Normalise CRLF -> LF for awk processing; the file is re-written in CRLF at
 # the end so Roundcube's parser keeps seeing its native line endings.
