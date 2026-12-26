@@ -1278,6 +1278,13 @@ export interface Locales {
       validitySaved: string;
       validityFailed: string;
       loadFailed: string;
+      tabs: {
+        general: string;
+        owner: string;
+        validity: string;
+        password: string;
+        autoroute: string;
+      };
     };
   };
   aliases: {

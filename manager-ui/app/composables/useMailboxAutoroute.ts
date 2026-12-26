@@ -1,6 +1,8 @@
-// The auto-routing of one owned mailbox: a switch per folder, the flips saved
-// as one list once they settle, and the AUTOROUTER rules in place.
-export function useMailboxAutoroute(recipientId: () => number) {
+// The auto-routing of one mailbox: a switch per folder, the flips saved as one
+// list once they settle, and the AUTOROUTER rules in place. `endpoint` is the
+// API path of the mailbox's auto-routing (My space or a domain's admin), null
+// while what it is built from is not known yet.
+export function useMailboxAutoroute(endpoint: () => string | null) {
   const { t } = useI18n();
   const { call } = useApi();
   const { apiErrorMessage } = useApiError();
@@ -19,13 +21,15 @@ export function useMailboxAutoroute(recipientId: () => number) {
 
   const autosave = useAutosave(save, 600);
 
-  watch(recipientId, load, { immediate: true });
+  watch(endpoint, load, { immediate: true });
 
   async function load() {
+    const path = endpoint();
+    if (!path) return;
     loading.value = true;
     loadFailed.value = false;
     try {
-      state.value = await call<MailboxAutoroute>(`/my-space/recipients/${recipientId()}/autoroute`);
+      state.value = await call<MailboxAutoroute>(path);
     } catch {
       loadFailed.value = true;
     } finally {
@@ -44,11 +48,12 @@ export function useMailboxAutoroute(recipientId: () => number) {
   }
 
   async function save() {
-    if (!state.value) return;
+    const path = endpoint();
+    if (!state.value || !path) return;
     const sent = edits;
     saving.value = true;
     try {
-      const saved = await call<MailboxAutoroute>(`/my-space/recipients/${recipientId()}/autoroute`, {
+      const saved = await call<MailboxAutoroute>(path, {
         method: "PUT",
         body: { folders: state.value.folders.filter((folder) => folder.enabled).map((folder) => folder.name) },
       });

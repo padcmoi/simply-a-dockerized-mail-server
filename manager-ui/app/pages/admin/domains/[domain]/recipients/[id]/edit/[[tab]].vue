@@ -1,12 +1,23 @@
 <script setup lang="ts">
+type EditTab = "general" | "owner" | "validity" | "password" | "autoroute";
+
 definePageMeta({
   requiredDomain: [
     { resource: "recipients", action: "access" },
     { resource: "recipients", action: "edit-recipient" },
   ],
+  // One instance for every tab of a recipient: what was read and typed survives
+  // a change of tab.
+  key: (route) => `admin-recipient-edit-${String(route.params.domain)}-${String(route.params.id)}`,
+  validate: (route) => {
+    const raw = route.params.tab;
+    const tab = Array.isArray(raw) ? raw[0] : raw;
+    return !tab || ["owner", "validity", "password", "autoroute"].includes(tab);
+  },
 });
 
 const { t } = useI18n();
+const route = useRoute();
 const { domainId, domainFqdn } = useCurrentDomain();
 const { set: setBreadcrumb } = useBreadcrumb();
 const { formatDateTime } = useDateTime();
@@ -38,6 +49,48 @@ const {
   saveValidity,
 } = useRecipientEdit();
 
+const {
+  folders: autorouteFolders,
+  rules: autorouteRules,
+  loading: autorouteLoading,
+  loadFailed: autorouteLoadFailed,
+  saving: autorouteSaving,
+  toggle: toggleAutoroute,
+} = useMailboxAutoroute(() =>
+  domainId.value ? `/domains/${domainId.value}/recipients/${String(route.params.id)}/autoroute` : null
+);
+
+const editPath = computed(() => `/admin/domains/${domainFqdn.value}/recipients/${String(route.params.id)}/edit`);
+
+// postmaster@ and dmarc_reports@ are managed automatically: only their general
+// tab is offered, and the owner tab needs an owner to show or a right to set one.
+const tabs = computed(() => {
+  const shown: { value: EditTab; label: string; icon: string }[] = [
+    { value: "general", label: t("recipients.editPage.tabs.general"), icon: "i-lucide-settings" },
+  ];
+  if (!recipient.value || isReserved.value) return shown;
+  if (domainId.value && (recipient.value.ownerEmail || canAssignOwner.value || canUnassignOwner.value)) {
+    shown.push({ value: "owner", label: t("recipients.editPage.tabs.owner"), icon: "i-lucide-user" });
+  }
+  shown.push(
+    { value: "validity", label: t("recipients.editPage.tabs.validity"), icon: "i-lucide-calendar-range" },
+    { value: "password", label: t("recipients.editPage.tabs.password"), icon: "i-lucide-key-round" },
+    { value: "autoroute", label: t("recipients.editPage.tabs.autoroute"), icon: "i-lucide-route" }
+  );
+  return shown;
+});
+
+const tab = computed({
+  get: () => {
+    const raw = route.params.tab;
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    return tabs.value.find((item) => item.value === value)?.value ?? "general";
+  },
+  set: (value: string) => {
+    navigateTo(value === "general" ? editPath.value : `${editPath.value}/${value}`);
+  },
+});
+
 watchEffect(() => {
   setBreadcrumb([
     { label: t("nav.domains"), to: "/admin/domains" },
@@ -65,21 +118,31 @@ watchEffect(() => {
       {{ t("recipients.backToList") }}
     </UButton>
 
-    <UCard>
-      <template #header>
-        <h2 class="font-semibold truncate">
-          {{ recipient ? t("recipients.editPage.title", { email: recipient.email }) : t("recipients.editPage.button") }}
-        </h2>
-        <USkeleton v-if="loading" class="h-4 w-48 mt-1" />
-        <p v-else-if="recipient" class="text-sm text-muted mt-1 flex flex-wrap gap-x-2">
-          <span>{{ t("common.creationDate") }}</span>
-          <span class="text-default">{{ formatDateTime(recipient.createdAt) }}</span>
-          <span class="text-dimmed">|</span>
-          <span>{{ t("common.lastModification") }}</span>
-          <span class="text-default">{{ formatDateTime(recipient.lastActivity) }}</span>
-        </p>
-      </template>
+    <div class="min-w-0">
+      <h2 class="font-semibold truncate">
+        {{ recipient ? t("recipients.editPage.title", { email: recipient.email }) : t("recipients.editPage.button") }}
+      </h2>
+      <USkeleton v-if="loading" class="h-4 w-48 mt-1" />
+      <p v-else-if="recipient" class="text-sm text-muted mt-1 flex flex-wrap gap-x-2">
+        <span>{{ t("common.creationDate") }}</span>
+        <span class="text-default">{{ formatDateTime(recipient.createdAt) }}</span>
+        <span class="text-dimmed">|</span>
+        <span>{{ t("common.lastModification") }}</span>
+        <span class="text-default">{{ formatDateTime(recipient.lastActivity) }}</span>
+      </p>
+    </div>
 
+    <!-- Five labels do not fit a phone's width: below sm the tabs show their icon only. -->
+    <UTabs
+      v-if="tabs.length > 1"
+      v-model="tab"
+      :items="tabs"
+      :content="false"
+      class="w-full"
+      :ui="{ list: 'w-full', trigger: 'grow min-w-0', label: 'truncate max-sm:sr-only' }"
+    />
+
+    <UCard v-if="tab === 'general'">
       <div v-if="loading" class="space-y-4">
         <USkeleton v-for="i in 2" :key="i" class="h-14 w-full" />
       </div>
@@ -110,21 +173,6 @@ watchEffect(() => {
         </UFormField>
       </UForm>
 
-      <div
-        v-if="recipient && domainId && !isReserved && (recipient.ownerEmail || canAssignOwner || canUnassignOwner)"
-        class="pt-4 mt-4 border-t border-default"
-      >
-        <MailboxOwnerField
-          kind="recipients"
-          :domain-id="domainId"
-          :resource-id="recipient.id"
-          :owner-email="recipient.ownerEmail"
-          :can-assign="canAssignOwner"
-          :can-unassign="canUnassignOwner"
-          @changed="load"
-        />
-      </div>
-
       <template #footer>
         <div class="flex justify-end gap-2">
           <UButton color="neutral" variant="ghost" :to="listPath">{{ t("common.cancel") }}</UButton>
@@ -135,8 +183,20 @@ watchEffect(() => {
       </template>
     </UCard>
 
+    <UCard v-else-if="tab === 'owner' && recipient && domainId">
+      <MailboxOwnerField
+        kind="recipients"
+        :domain-id="domainId"
+        :resource-id="recipient.id"
+        :owner-email="recipient.ownerEmail"
+        :can-assign="canAssignOwner"
+        :can-unassign="canUnassignOwner"
+        @changed="load"
+      />
+    </UCard>
+
     <DateRangeCard
-      v-if="recipient && !isReserved"
+      v-else-if="tab === 'validity'"
       v-model="form.validity"
       saveable
       :saving="savingValidity"
@@ -144,7 +204,7 @@ watchEffect(() => {
       @save="saveValidity"
     />
 
-    <UCard v-if="recipient && !isReserved">
+    <UCard v-else-if="tab === 'password'">
       <template #header>
         <h2 class="font-semibold flex items-center gap-1.5">
           <UIcon name="i-lucide-key-round" class="size-4 text-muted" />
@@ -154,7 +214,7 @@ watchEffect(() => {
 
       <div class="space-y-3">
         <p class="text-sm text-muted">{{ t("recipients.form.passwordKeepHint") }}</p>
-        <div class="flex items-end gap-2">
+        <div class="flex flex-col sm:flex-row sm:items-end gap-2">
           <UFormField
             :label="t('recipients.form.newPassword')"
             :error="passwordTooShort ? t('recipients.form.passwordMin', { value: PASSWORD_MIN }) : undefined"
@@ -174,5 +234,17 @@ watchEffect(() => {
         </div>
       </div>
     </UCard>
+
+    <template v-else-if="tab === 'autoroute'">
+      <MailboxAutorouteCard
+        :folders="autorouteFolders"
+        :loading="autorouteLoading"
+        :load-failed="autorouteLoadFailed"
+        :saving="autorouteSaving"
+        @toggle="toggleAutoroute"
+      />
+
+      <MailboxAutorouteRules :rules="autorouteRules" :loading="autorouteLoading" />
+    </template>
   </div>
 </template>

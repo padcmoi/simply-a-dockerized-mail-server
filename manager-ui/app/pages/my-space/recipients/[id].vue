@@ -40,7 +40,7 @@ const {
   loadFailed: autorouteLoadFailed,
   saving: autorouteSaving,
   toggle: toggleAutoroute,
-} = useMailboxAutoroute(() => recipientId.value);
+} = useMailboxAutoroute(() => `/my-space/recipients/${recipientId.value}/autoroute`);
 
 watchEffect(() => {
   setBreadcrumb([{ label: t("nav.myspace"), to: "/my-space" }, { label: recipient.value?.email ?? "..." }]);
