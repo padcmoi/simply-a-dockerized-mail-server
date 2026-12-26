@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # AUTOROUTER (imap_sieve triggers 3 + 4):
 #   * INBOX -> user folder       => upsert AUTOROUTER rule
-#   * user folder -> INBOX       => delete the rule
+#   * user folder -> INBOX       => delete the rule, postmaster notice
 #   * system folder -> INBOX     => keep the rule (Junk unblock, undelete,
 #                                   unarchive, draft-edit, all left alone)
 #   * INBOX -> folder not in sieve/autoroute.folders => no rule, an existing
@@ -54,12 +54,33 @@ t_autorouter_undo_user_folder() {
   else
     fail "autorouter.undo_user" "rule still present"
   fi
+  local notified=0
+  for _ in $(seq 1 10); do
+    undo_notices at4 "autoroute-victim@example.com is no longer auto-routed to DF" | grep -q '^1$' && {
+      notified=1
+      break
+    }
+    sleep 1
+  done
+  if [[ $notified -eq 1 ]]; then
+    pass "autorouter.undo_user.notice" "one notice: no longer auto-routed to DF"
+  else
+    fail "autorouter.undo_user.notice" "notices: $(undo_notices at4 'is no longer auto-routed')"
+  fi
+}
+
+# How many undo notices whose subject holds $2 sit in the mailbox's INBOX.
+undo_notices() {
+  docker exec mail-dovecot doveadm fetch -u "$(email_of "$1")" "hdr.subject" mailbox INBOX all 2>/dev/null |
+    grep -cF "$2" || true
 }
 
 t_autorouter_keep_on_system_source() {
   inject_mail at4 INBOX "autoroute-victim@example.com" "autoroute-recreate-$$"
   imap_move at4 INBOX DA >/dev/null 2>&1 || true
   sleep 2
+  local before
+  before=$(undo_notices at4 "is no longer auto-routed")
   for src in Junk Trash Drafts Archive; do
     inject_mail at4 "$src" "autoroute-victim@example.com" "autoroute-sys-$src-$$" "X-Spam-Flag: YES"
     imap_move at4 "$src" INBOX >/dev/null 2>&1 || true
@@ -73,6 +94,11 @@ t_autorouter_keep_on_system_source() {
       sleep 1
     fi
   done
+  if [[ $(undo_notices at4 "is no longer auto-routed") -eq $before ]]; then
+    pass "autorouter.keep_on.no_notice" "no undo notice for a rule kept"
+  else
+    fail "autorouter.keep_on.no_notice" "an undo notice was sent while the rule stayed"
+  fi
 }
 
 t_autorouter_folder_not_enabled() {

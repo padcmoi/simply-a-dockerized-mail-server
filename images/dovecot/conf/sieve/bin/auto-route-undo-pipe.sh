@@ -85,7 +85,12 @@ case "$FROM_ADDR" in
 *) exit 0 ;;
 esac
 
-export USER_LC FROM_ADDR
+# Hook 10 writes here the folder of the rule it removed; hook 20 sends its
+# notice only when that file exists, so a move with no rule to undo stays quiet.
+AUTOROUTE_STATE="$(mktemp -d)"
+trap 'rm -f "$MESSAGE_FILE"; rm -rf "$AUTOROUTE_STATE"' EXIT
+
+export USER_LC FROM_ADDR AUTOROUTE_STATE
 
 SCRIPT_DIR="$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")"
 HOOKS_DIR="${SCRIPT_DIR}/auto-route-undo-hooks"

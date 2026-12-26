@@ -21,7 +21,7 @@ folder, and every folder by default, takes a moved mail as a plain move.
 | drag mail from `INBOX` to a USER folder when an existing rule already files that mail (e.g. `@domain`)    | no-op: no rule, no postmaster notice (see [Existing rules win](#existing-rules-win))                           |
 | drag mail from `INBOX` to a different USER folder (e.g. `DF`)                                             | **update** the rule in place to `AUTOROUTER DF <sender>` -- no duplicate, no leftover from the previous folder |
 | drag mail from `INBOX` to a SYSTEM folder (`Drafts`, `Sent`, `Junk`, `Trash`, `Archive`, `Keep`)          | no-op                                                                                                          |
-| drag mail from a USER folder back to `INBOX`                                                              | **delete** the rule -- the rule is gone for that sender                                                        |
+| drag mail from a USER folder back to `INBOX`                                                              | **delete** the rule -- the rule is gone for that sender, and a postmaster notice says so                       |
 | drag mail from a SYSTEM folder back to `INBOX` (e.g. Junk -> INBOX spam unblock, Trash -> INBOX undelete) | rule **kept** -- the move was for spam un-marking or undeletion, not for opting out of routing                 |
 | drag user folder to user folder (e.g. `DA -> DF`)                                                         | no-op -- trigger 3 only fires when source = INBOX                                                              |
 | edit / delete the rule via Roundcube Filtres                                                              | works exactly like any user-written rule                                                                       |
@@ -56,7 +56,8 @@ IMAP COPY/MOVE event
 |                                                                |
 |   trigger 4 (`name=INBOX, from=*, causes=COPY`)                |
 |     -> auto-route-undo.sieve -> auto-route-undo-pipe.sh        |
-|        -> hook 10                                              |
+|        -> hook 10, then hook 20 (postmaster notice, sent only  |
+|           when hook 10 removed a rule)                         |
 |        => `doveadm fetch mailbox '*' header Message-ID <id>`   |
 |           recovers the source (pigeonhole fires the trigger    |
 |           BEFORE the EXPUNGE that completes a MOVE, so the     |
