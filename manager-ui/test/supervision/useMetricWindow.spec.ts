@@ -28,7 +28,11 @@ function point(at: number): HistoryPoint {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers();
+  // Refreshes are aimed at the wall clock (a minute past the turn plus the
+  // settle) and vi.waitFor advances fake timers on every retry: left on the
+  // real time, a run started just before xx:xx:12 sees an extra refresh fire
+  // inside the wait. Pinned one second past a turn, the next is a minute away.
+  vi.useFakeTimers({ now: new Date("2026-01-05T10:00:13Z") });
   call = vi.fn().mockResolvedValue({ points: [point(1), point(2)] });
   vi.stubGlobal("useApi", () => ({ call }));
 });
