@@ -121,6 +121,28 @@ describe("useMailboxAutoroute", () => {
     expect(call).toHaveBeenLastCalledWith(PATH, { method: "PUT", body: { folders: ["Factures"], deleteRulesOf: [] } });
   });
 
+  it("switches every folder off and deletes every rule, whatever folder it files into", async () => {
+    call.mockResolvedValueOnce({
+      folders: state(["Été/Août"]).folders,
+      rules: [
+        ...state([]).rules,
+        { sender: "kept@example.org", folder: "Old/Gone", condition: null, disabled: true, folderEnabled: false },
+      ],
+    });
+    const { folders, disableAll } = useMailboxAutoroute(
+      () => PATH,
+      () => TOPIC
+    );
+    await settle();
+    disableAll();
+    expect(folders.value.every((folder) => !folder.enabled)).toBe(true);
+    await settle();
+    expect(call).toHaveBeenLastCalledWith(PATH, {
+      method: "PUT",
+      body: { folders: [], deleteRulesOf: ["Factures", "Old/Gone", "Été/Août"] },
+    });
+  });
+
   it("ignores the answer to a save sent before the last flip", async () => {
     let answer: (value: MailboxAutoroute) => void = () => undefined;
     const { folders, toggle } = useMailboxAutoroute(

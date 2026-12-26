@@ -78,6 +78,17 @@ export function useMailboxAutoroute(endpoint: () => string | null, topic: () => 
     void autosave();
   }
 
+  // Every switch off and every AUTOROUTER rule of the mailbox deleted with the
+  // next save, whatever folder each rule files into.
+  function disableAll() {
+    if (!state.value) return;
+    edits += 1;
+    for (const name of Object.keys(ruleCounts.value)) dropRulesOf.add(name);
+    for (const folder of state.value.folders) if (folder.enabled) dropRulesOf.add(folder.name);
+    state.value = { ...state.value, folders: state.value.folders.map((folder) => ({ ...folder, enabled: false })) };
+    void autosave();
+  }
+
   async function save() {
     const path = endpoint();
     if (!state.value || !path) return;
@@ -106,5 +117,5 @@ export function useMailboxAutoroute(endpoint: () => string | null, topic: () => 
     }
   }
 
-  return { folders, rules, ruleCounts, loading, loadFailed, saving, toggle, load };
+  return { folders, rules, ruleCounts, loading, loadFailed, saving, toggle, disableAll, load };
 }

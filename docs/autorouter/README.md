@@ -109,7 +109,10 @@ it writes the file.
   decides whether a move writes or changes one.
 
 Each folder of the list shows the number of its `AUTOROUTER` rules in a
-badge. A folder deleted or renamed from a mail client takes its rules
+badge. **Switch all off**, in the header of the list, switches every
+folder off and deletes every `AUTOROUTER` rule of the mailbox, whatever
+folder it files into, after a 10-click confirmation (one `PUT` with
+`folders: []` and every such folder in `deleteRulesOf`). A folder deleted or renamed from a mail client takes its rules
 and its place in the file with it: a sweep of every mailbox runs every
 minute in `manager-api` (`AutorouteJanitorService`), and an open page
 runs the same pruning before each live refresh, so the change shows

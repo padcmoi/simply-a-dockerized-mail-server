@@ -201,6 +201,9 @@ export interface Locales {
       ruleCount: string;
       disableTitle: string;
       disableConfirm: string;
+      disableAll: string;
+      disableAllTitle: string;
+      disableAllConfirm: string;
     };
     alias: {
       loadFailed: string;
