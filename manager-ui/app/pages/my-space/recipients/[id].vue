@@ -33,6 +33,15 @@ const {
   remove,
 } = useMySpaceRecipient(() => recipientId.value);
 
+const {
+  folders: autorouteFolders,
+  rules: autorouteRules,
+  loading: autorouteLoading,
+  loadFailed: autorouteLoadFailed,
+  saving: autorouteSaving,
+  toggle: toggleAutoroute,
+} = useMailboxAutoroute(() => recipientId.value);
+
 watchEffect(() => {
   setBreadcrumb([{ label: t("nav.myspace"), to: "/my-space" }, { label: recipient.value?.email ?? "..." }]);
 });
@@ -170,6 +179,16 @@ watchEffect(() => {
           </UCard>
         </div>
       </div>
+
+      <MailboxAutorouteCard
+        :folders="autorouteFolders"
+        :loading="autorouteLoading"
+        :load-failed="autorouteLoadFailed"
+        :saving="autorouteSaving"
+        @toggle="toggleAutoroute"
+      />
+
+      <MailboxAutorouteRules :rules="autorouteRules" :loading="autorouteLoading" />
 
       <DateRangeCard v-model="validity" saveable :saving="savingValidity" :can-save="canSaveValidity" @save="saveValidity" />
 

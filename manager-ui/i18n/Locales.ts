@@ -73,6 +73,9 @@ export interface Locales {
       fileUnavailable: string;
       retrievalBusy: string;
     };
+    autoroute: {
+      unknownFolder: string;
+    };
     twoFactor: {
       alreadyEnabled: string;
       notEnabled: string;
@@ -176,6 +179,25 @@ export interface Locales {
       quotaEditHint: string;
       quotaSaved: string;
       quotaFailed: string;
+    };
+    autoroute: {
+      title: string;
+      hint: string;
+      empty: string;
+      loadFailed: string;
+      saved: string;
+      saveFailed: string;
+      rulesTitle: string;
+      rulesHint: string;
+      rulesEmpty: string;
+      sender: string;
+      folder: string;
+      status: string;
+      active: string;
+      disabled: string;
+      folderOff: string;
+      folderOffHint: string;
+      rewritten: string;
     };
     alias: {
       loadFailed: string;

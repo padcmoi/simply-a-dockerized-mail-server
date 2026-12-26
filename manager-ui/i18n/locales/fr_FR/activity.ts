@@ -90,6 +90,7 @@ export default {
     "backup_uninstall-requested": "Sauvegarde désinstallée",
     "backup_download-requested": "Téléchargement d'une archive de sauvegarde",
     "backup_retrieval-requested": "Téléchargement d'une archive de sauvegarde depuis le serveur distant",
+    "autoroute_folders-updated": "Dossiers du tri automatique changés",
   },
   event: {
     auth_login: "S'est connecté",
@@ -146,5 +147,6 @@ export default {
     "backup_uninstall-requested": "A désinstallé la sauvegarde",
     "backup_download-requested": "A demandé le téléchargement de l'archive {label}",
     "backup_retrieval-requested": "A demandé le téléchargement de l'archive {label} directement depuis {from}",
+    "autoroute_folders-updated": "A changé les dossiers de {label} ouverts au tri automatique",
   },
 } satisfies Locales["activity"];

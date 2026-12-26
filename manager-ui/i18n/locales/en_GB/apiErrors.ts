@@ -67,9 +67,13 @@ export default {
   backup: {
     notConfigured: "The backup is not installed on the server",
     alreadyInstalled: "The backup is already installed on the server",
-    notListening: "The server does not listen for the manager: run ./backup.sh once on the server, as root, at the root of the project",
+    notListening:
+      "The server does not listen for the manager: run ./backup.sh once on the server, as root, at the root of the project",
     fileUnavailable: "This archive is not on the server anymore",
     retrievalBusy: "An archive is already being downloaded from the off-site server",
+  },
+  autoroute: {
+    unknownFolder: "{folder} is not a folder of this mailbox that can take auto-routing",
   },
   twoFactor: {
     alreadyEnabled: "Two-factor authentication is already enabled",
