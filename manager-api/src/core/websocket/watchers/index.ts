@@ -1,4 +1,5 @@
 import { DataSource } from "typeorm";
+import { AutorouteWatchService } from "../../autoroute/autoroute-watch.service";
 import { DomainsService } from "../../../api/domains/domains.service";
 import { MailLogsService } from "../../../api/mail-logs/mail-logs.service";
 import { Fail2banService } from "../../fail2ban/fail2ban.service";
@@ -19,6 +20,7 @@ import { mailLogWatcher } from "./mail-log.watcher";
 import { fail2banWatcher } from "./fail2ban.watcher";
 import { notificationsWatcher } from "./notifications.watcher";
 import { presenceWatcher } from "./presence.watcher";
+import { recipientAutorouteWatcher } from "./recipient-autoroute.watcher";
 import { ticketThreadWatcher } from "./ticket-thread.watcher";
 import { postfixQueueMessagesWatcher, postfixQueueWatcher } from "./postfix-queue.watcher";
 import { rspamdStatsWatcher } from "./rspamd-stats.watcher";
@@ -39,6 +41,7 @@ export interface WatcherDeps {
   supervision: SupervisionRecorderService;
   mailLogs: MailLogsService;
   fail2ban: Fail2banService;
+  autoroutes: AutorouteWatchService;
 }
 
 export function buildWatchers(deps: WatcherDeps): Watcher[] {
@@ -57,6 +60,7 @@ export function buildWatchers(deps: WatcherDeps): Watcher[] {
     domainPostfixWatcher(dataSource, deps.postfix),
     notificationsWatcher(deps.notifications),
     ticketThreadWatcher(deps.tickets),
+    recipientAutorouteWatcher(deps.autoroutes),
     presenceWatcher(deps.presence),
     supervisionWatcher(deps.supervision),
     mailLogWatcher(deps.mailLogs),

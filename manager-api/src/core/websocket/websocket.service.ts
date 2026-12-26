@@ -3,6 +3,7 @@ import { InjectDataSource } from "@nestjs/typeorm";
 import { DataSource } from "typeorm";
 import { DomainsService } from "../../api/domains/domains.service";
 import { MailLogsService } from "../../api/mail-logs/mail-logs.service";
+import { AutorouteWatchService } from "../autoroute/autoroute-watch.service";
 import { Fail2banService } from "../fail2ban/fail2ban.service";
 import { TicketsService } from "../../api/tickets/tickets.service";
 import { JwtAuthService } from "../auth/jwt/jwt.service";
@@ -36,7 +37,8 @@ export class WebsocketService implements OnModuleInit, OnModuleDestroy {
     private readonly presence: AccountPresenceService,
     private readonly supervision: SupervisionRecorderService,
     private readonly mailLogs: MailLogsService,
-    private readonly fail2ban: Fail2banService
+    private readonly fail2ban: Fail2banService,
+    private readonly autoroutes: AutorouteWatchService
   ) {}
 
   onModuleInit() {
@@ -59,6 +61,7 @@ export class WebsocketService implements OnModuleInit, OnModuleDestroy {
       supervision: this.supervision,
       mailLogs: this.mailLogs,
       fail2ban: this.fail2ban,
+      autoroutes: this.autoroutes,
     };
     for (const watcher of buildWatchers(deps)) {
       this.gateway.registerTopic(watcher.topic, {
