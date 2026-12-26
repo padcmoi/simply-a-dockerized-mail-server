@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
+import { ActivityLogService } from "../../core/activity/activity-log.service";
+import { AutorouteService } from "../../core/autoroute/autoroute.service";
 import { VirtualAlias } from "../../core/entities/virtual-alias.entity";
 import { VirtualUser } from "../../core/entities/virtual-user.entity";
 import { AliasesService } from "../domains/aliases/aliases.service";
@@ -23,7 +25,9 @@ export class MySpaceService {
     @InjectRepository(VirtualAlias) private readonly aliases: Repository<VirtualAlias>,
     private readonly recipientsSvc: RecipientsService,
     private readonly aliasesSvc: AliasesService,
-    private readonly delegationsSvc: DelegationsService
+    private readonly delegationsSvc: DelegationsService,
+    private readonly autorouteSvc: AutorouteService,
+    private readonly activity: ActivityLogService
   ) {}
 
   private async ownedRecipient(userId: string, id: number) {
@@ -73,6 +77,24 @@ export class MySpaceService {
   async deleteRecipient(userId: string, id: number) {
     const recipient = await this.ownedRecipient(userId, id);
     return this.recipientsSvc.remove(recipient.id, recipient.domain);
+  }
+
+  // The mailbox's folders that may take auto-routing, each with its switch, and
+  // the AUTOROUTER rules its Sieve script holds today.
+  async autoroute(userId: string, id: number) {
+    const recipient = await this.ownedRecipient(userId, id);
+    return this.autorouteSvc.state(recipient.maildir);
+  }
+
+  async setAutorouteFolders(userId: string, id: number, folders: string[]) {
+    const recipient = await this.ownedRecipient(userId, id);
+    const state = await this.autorouteSvc.setEnabledFolders(recipient.maildir, folders);
+    await this.activity.record({
+      action: "autoroute.folders-updated",
+      entity: { type: "recipient", id: recipient.id, label: recipient.email },
+      details: { folders: state.folders.filter((folder) => folder.enabled).map((folder) => folder.name) },
+    });
+    return state;
   }
 
   async getAlias(userId: string, id: number) {

@@ -1,5 +1,5 @@
 import { ProtectionService } from "../../core/protection/protection.service";
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Put, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { ZodValidationPipe } from "../../core/common/zod.pipe";
 import { CreateAliasDto, createAliasSchema } from "../domains/aliases/aliases.validation";
@@ -10,14 +10,23 @@ import {
   DeleteMyAliasDocs,
   DeleteMyRecipientDocs,
   GetMyAliasDocs,
+  GetMyAutorouteDocs,
   GetMyRecipientDocs,
   ListMyDelegationsDocs,
   MySpaceApi,
   UpdateMyAliasDocs,
+  UpdateMyAutorouteDocs,
   UpdateMyRecipientDocs,
 } from "./my-space.openapi";
 import { MySpaceService } from "./my-space.service";
-import { UpdateMyAliasDto, UpdateMyRecipientDto, updateMyAliasSchema, updateMyRecipientSchema } from "./my-space.validation";
+import {
+  UpdateMyAliasDto,
+  UpdateMyAutorouteDto,
+  UpdateMyRecipientDto,
+  updateMyAliasSchema,
+  updateMyAutorouteSchema,
+  updateMyRecipientSchema,
+} from "./my-space.validation";
 
 type AuthedRequest = Request & {
   user: { id: string; email: string; isRoot: boolean };
@@ -81,6 +90,23 @@ export class MySpaceController {
   async deleteRecipient(@Req() req: AuthedRequest, @Param("id", ParseIntPipe) id: number) {
     await this.protection.assertUnprotected("recipient", id);
     return this.svc.deleteRecipient(req.user.id, id);
+  }
+
+  @Get("recipients/:id/autoroute")
+  @GetMyAutorouteDocs()
+  getAutoroute(@Req() req: AuthedRequest, @Param("id", ParseIntPipe) id: number) {
+    return this.svc.autoroute(req.user.id, id);
+  }
+
+  @Put("recipients/:id/autoroute")
+  @UpdateMyAutorouteDocs()
+  async updateAutoroute(
+    @Req() req: AuthedRequest,
+    @Param("id", ParseIntPipe) id: number,
+    @Body(new ZodValidationPipe(updateMyAutorouteSchema)) body: UpdateMyAutorouteDto
+  ) {
+    await this.protection.assertUnprotected("recipient", id);
+    return this.svc.setAutorouteFolders(req.user.id, id, body.folders);
   }
 
   @Get("aliases/:id")

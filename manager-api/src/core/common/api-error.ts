@@ -65,6 +65,7 @@ export const API_ERROR_CODES = [
   "backup.notListening",
   "backup.fileUnavailable",
   "backup.retrievalBusy",
+  "autoroute.unknownFolder",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];

@@ -6,6 +6,8 @@ import { VirtualAlias } from "../../src/core/entities/virtual-alias.entity";
 import type { RecipientsService } from "../../src/api/domains/recipients/recipients.service";
 import type { AliasesService } from "../../src/api/domains/aliases/aliases.service";
 import type { DelegationsService } from "../../src/api/domains/delegations/delegations.service";
+import type { AutorouteService } from "../../src/core/autoroute/autoroute.service";
+import type { ActivityLogService } from "../../src/core/activity/activity-log.service";
 import { providerMock, repoMock } from "../helpers/mocks";
 
 function makeMocks() {
@@ -26,6 +28,8 @@ function makeMocks() {
       assertCanCreateAlias: vi.fn(),
       assertCanRaiseQuota: vi.fn(),
     }),
+    autorouteSvc: providerMock<AutorouteService>({ state: vi.fn(), setEnabledFolders: vi.fn() }),
+    activity: providerMock<ActivityLogService>({ record: vi.fn() }),
   };
 }
 
@@ -35,7 +39,15 @@ describe("MySpaceService", () => {
 
   beforeEach(() => {
     m = makeMocks();
-    svc = new MySpaceService(m.recipients, m.aliases, m.recipientsSvc, m.aliasesSvc, m.delegationsSvc);
+    svc = new MySpaceService(
+      m.recipients,
+      m.aliases,
+      m.recipientsSvc,
+      m.aliasesSvc,
+      m.delegationsSvc,
+      m.autorouteSvc,
+      m.activity
+    );
   });
 
   describe("getRecipient", () => {
@@ -229,6 +241,55 @@ describe("MySpaceService", () => {
       await svc.createAlias("u1", 1, dto);
       expect(m.delegationsSvc.assertCanCreateAlias).toHaveBeenCalledWith("u1", 1);
       expect(m.aliasesSvc.create).toHaveBeenCalledWith(dto, "ex.com", { ownerId: "u1" });
+    });
+  });
+
+  describe("autoroute", () => {
+    const state = {
+      folders: [{ name: "Factures", enabled: true }],
+      rules: [{ sender: "a@b.fr", folder: "Factures", condition: null, disabled: false, folderEnabled: true }],
+    };
+
+    it("reads the auto-routing of an owned mailbox from its maildir", async () => {
+      m.recipients.findOne.mockResolvedValue({ id: 5, email: "a@ex.com", maildir: "ex.com/a/", ownerId: "u1" });
+      m.autorouteSvc.state.mockResolvedValue(state);
+
+      expect(await svc.autoroute("u1", 5)).toEqual(state);
+      expect(m.recipients.findOne).toHaveBeenCalledWith({ where: { id: 5, ownerId: "u1" } });
+      expect(m.autorouteSvc.state).toHaveBeenCalledWith("ex.com/a/");
+    });
+
+    it("throws NotFound and touches no file for a mailbox the caller does not own", async () => {
+      m.recipients.findOne.mockResolvedValue(null);
+      await expect(svc.autoroute("u1", 5)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(svc.setAutorouteFolders("u1", 5, ["Factures"])).rejects.toBeInstanceOf(NotFoundException);
+      expect(m.autorouteSvc.state).not.toHaveBeenCalled();
+      expect(m.autorouteSvc.setEnabledFolders).not.toHaveBeenCalled();
+    });
+
+    it("writes the folders, then journals the ones left enabled", async () => {
+      m.recipients.findOne.mockResolvedValue({ id: 5, email: "a@ex.com", maildir: "ex.com/a/", ownerId: "u1" });
+      m.autorouteSvc.setEnabledFolders.mockResolvedValue({
+        ...state,
+        folders: [...state.folders, { name: "Perso", enabled: false }],
+      });
+
+      await svc.setAutorouteFolders("u1", 5, ["Factures"]);
+
+      expect(m.autorouteSvc.setEnabledFolders).toHaveBeenCalledWith("ex.com/a/", ["Factures"]);
+      expect(m.activity.record).toHaveBeenCalledWith({
+        action: "autoroute.folders-updated",
+        entity: { type: "recipient", id: 5, label: "a@ex.com" },
+        details: { folders: ["Factures"] },
+      });
+    });
+
+    it("journals nothing when the folders are refused", async () => {
+      m.recipients.findOne.mockResolvedValue({ id: 5, email: "a@ex.com", maildir: "ex.com/a/", ownerId: "u1" });
+      m.autorouteSvc.setEnabledFolders.mockRejectedValue(new Error("unknown folder"));
+
+      await expect(svc.setAutorouteFolders("u1", 5, ["Nope"])).rejects.toThrow();
+      expect(m.activity.record).not.toHaveBeenCalled();
     });
   });
 
