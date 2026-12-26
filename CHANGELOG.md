@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - feat(ui): the My space page of an owned mailbox is split into routed tabs, General, Validity, Password and Auto-routing, like the recipient's edit page of the domain (26-12-2026)
 - feat(autorouter): moving a mail from a folder back to the Inbox, which deletes the sender's AUTOROUTER rule, now sends the mailbox a postmaster notice like the one sent when the rule is written, "Sender <sender> is no longer auto-routed to <folder>", and only when a rule was removed (26-12-2026)
 - feat(api): the auto-routing `PUT` routes take `deleteRulesOf`, the folders switched off whose AUTOROUTER rules are deleted from the active Sieve script, and the rules and enabled entries of folders deleted or renamed from a mail client are pruned by a sweep every minute and before each live refresh (26-12-2026)
+- feat(ui): each folder of the auto-routing shows the number of its AUTOROUTER rules in a badge, and switching off a folder that has some asks for a confirmation, then deletes them with the save (26-12-2026)
 
 ## [2.1.1] - 2026-12-26
 

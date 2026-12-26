@@ -20,8 +20,17 @@ export function useMailboxAutoroute(endpoint: () => string | null, topic: () => 
   // pushed frame keeps the switches as the owner left them.
   let stored = 0;
 
+  // Folders switched off since the last save: their AUTOROUTER rules are
+  // deleted with that save. Switching one back on before it keeps them.
+  const dropRulesOf = new Set<string>();
+
   const folders = computed(() => state.value?.folders ?? []);
   const rules = computed(() => state.value?.rules ?? []);
+  const ruleCounts = computed(() => {
+    const counts: Record<string, number> = {};
+    for (const rule of rules.value) counts[rule.folder] = (counts[rule.folder] ?? 0) + 1;
+    return counts;
+  });
 
   const autosave = useAutosave(save, 600);
 
@@ -49,6 +58,7 @@ export function useMailboxAutoroute(endpoint: () => string | null, topic: () => 
     try {
       state.value = await call<MailboxAutoroute>(path);
       stored = asked;
+      dropRulesOf.clear();
     } catch {
       loadFailed.value = true;
     } finally {
@@ -59,6 +69,8 @@ export function useMailboxAutoroute(endpoint: () => string | null, topic: () => 
   function toggle(name: string, enabled: boolean) {
     if (!state.value) return;
     edits += 1;
+    if (enabled) dropRulesOf.delete(name);
+    else dropRulesOf.add(name);
     state.value = {
       ...state.value,
       folders: state.value.folders.map((folder) => (folder.name === name ? { ...folder, enabled } : folder)),
@@ -70,12 +82,17 @@ export function useMailboxAutoroute(endpoint: () => string | null, topic: () => 
     const path = endpoint();
     if (!state.value || !path) return;
     const sent = edits;
+    const dropped = [...dropRulesOf];
     saving.value = true;
     try {
       const saved = await call<MailboxAutoroute>(path, {
         method: "PUT",
-        body: { folders: state.value.folders.filter((folder) => folder.enabled).map((folder) => folder.name) },
+        body: {
+          folders: state.value.folders.filter((folder) => folder.enabled).map((folder) => folder.name),
+          deleteRulesOf: dropped,
+        },
       });
+      for (const name of dropped) dropRulesOf.delete(name);
       if (sent === edits) {
         state.value = saved;
         stored = sent;
@@ -89,5 +106,5 @@ export function useMailboxAutoroute(endpoint: () => string | null, topic: () => 
     }
   }
 
-  return { folders, rules, loading, loadFailed, saving, toggle, load };
+  return { folders, rules, ruleCounts, loading, loadFailed, saving, toggle, load };
 }

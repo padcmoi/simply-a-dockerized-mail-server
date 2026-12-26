@@ -49,7 +49,7 @@ export default {
   },
   autoroute: {
     title: "Tri automatique",
-    hint: "Quand vous déplacez un message de la boîte de réception vers un dossier activé ici, chaque nouveau message du même expéditeur y arrive directement. Vers un dossier non activé, le message est simplement déplacé, sans règle. Pour annuler une règle, ramenez un message de cet expéditeur dans la boîte de réception.",
+    hint: "Quand vous déplacez un message de la boîte de réception vers un dossier activé ici, chaque nouveau message du même expéditeur y arrive directement. Vers un dossier non activé, le message est simplement déplacé, sans règle. Pour annuler une règle, ramenez un message de cet expéditeur dans la boîte de réception. Désactiver un dossier supprime ses règles, et un dossier supprimé depuis votre messagerie disparaît d'ici avec les siennes.",
     empty: "Cette boîte n'a encore aucun dossier à elle. Créez-en depuis votre messagerie : ils apparaîtront ici.",
     loadFailed: "Impossible de lire le tri automatique de cette boîte.",
     saved: "Dossiers du tri automatique enregistrés.",
@@ -66,6 +66,10 @@ export default {
     folderOff: "Dossier non activé",
     folderOffHint: "La règle trie toujours, mais déplacer un message vers ce dossier ne crée plus de règle.",
     rewritten: "Condition modifiée",
+    ruleCount: "Règles de tri automatique : {count}",
+    disableTitle: "Désactiver « {folder} » ?",
+    disableConfirm:
+      "Les règles de tri automatique de ce dossier ({count}) seront supprimées : les nouveaux messages de ces expéditeurs arriveront de nouveau dans la boîte de réception. Les messages déjà rangés restent dans le dossier.",
   },
   alias: {
     loadFailed: "Impossible de charger cet alias.",

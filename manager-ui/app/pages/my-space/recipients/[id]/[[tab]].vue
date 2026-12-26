@@ -47,6 +47,7 @@ const {
 const {
   folders: autorouteFolders,
   rules: autorouteRules,
+  ruleCounts: autorouteRuleCounts,
   loading: autorouteLoading,
   loadFailed: autorouteLoadFailed,
   saving: autorouteSaving,
@@ -259,6 +260,7 @@ watchEffect(() => {
       <template v-else-if="tab === 'autoroute'">
         <MailboxAutorouteCard
           :folders="autorouteFolders"
+          :rule-counts="autorouteRuleCounts"
           :loading="autorouteLoading"
           :load-failed="autorouteLoadFailed"
           :saving="autorouteSaving"
