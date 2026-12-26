@@ -54,6 +54,14 @@ if ! awk -v P="$PREFIX" -v S="$SUFFIX" '
 	exit 0
 fi
 
+if [ -n "${AUTOROUTE_STATE:-}" ]; then
+	awk -v P="$PREFIX" -v S="$SUFFIX" '
+	  substr($0, 1, length(P)) == P && substr($0, length($0) - length(S) + 1) == S {
+	    print substr($0, length(P) + 1, length($0) - length(P) - length(S)); exit
+	  }
+	' "$TMP_NORM" >"${AUTOROUTE_STATE}/removed"
+fi
+
 awk -v P="$PREFIX" -v S="$SUFFIX" '
   in_block { if ($0 == "}") { in_block = 0 }; next }
   substr($0, 1, length(P)) == P && substr($0, length($0) - length(S) + 1) == S { in_block = 1; next }
