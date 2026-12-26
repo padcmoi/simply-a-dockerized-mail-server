@@ -5,6 +5,7 @@ import { CustomPermissionGuardService } from "../custom-permission-guard/custom-
 import { VirtualDomain } from "../entities/virtual-domain.entity";
 import { VirtualUser } from "../entities/virtual-user.entity";
 import type { TopicCaller } from "../websocket/watcher.type";
+import { AutorouteJanitorService } from "./autoroute-janitor.service";
 import { AutorouteService } from "./autoroute.service";
 
 // The live feed of a mailbox's auto-routing, keyed by the recipient's id, for
@@ -15,7 +16,8 @@ export class AutorouteWatchService {
     @InjectRepository(VirtualUser) private readonly recipients: Repository<VirtualUser>,
     @InjectRepository(VirtualDomain) private readonly domains: Repository<VirtualDomain>,
     private readonly cpg: CustomPermissionGuardService,
-    private readonly autoroutes: AutorouteService
+    private readonly autoroutes: AutorouteService,
+    private readonly janitor: AutorouteJanitorService
   ) {}
 
   // Whoever may read it over HTTP may follow it: the mailbox's owner, root, the
@@ -38,12 +40,12 @@ export class AutorouteWatchService {
     }
   }
 
-  // Pruned first: a folder deleted from a mail client leaves the open page with
-  // its rules within one poll, not at the next sweep.
+  // Tidied first: a folder renamed or deleted from a mail client shows on the
+  // open page, rules included, within one poll, not at the next sweep.
   async stateOf(id: number) {
     const recipient = await this.recipients.findOne({ where: { id } });
     if (!recipient) return null;
-    await this.autoroutes.prune(recipient.maildir);
+    await this.janitor.tidy(recipient);
     return this.autoroutes.state(recipient.maildir);
   }
 }

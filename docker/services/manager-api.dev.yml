@@ -30,6 +30,10 @@ services:
       DMARC_PSL_PATH: /var/lib/opendmarc/public_suffix_list.dat
       DMARC_SMTP_HOST: 10.200.0.17
       DMARC_SMTP_PORT: 25
+      # The notices of the auto-routing sweep go into the mailbox through the
+      # local Postfix, like any local mail.
+      AUTOROUTE_SMTP_HOST: 10.200.0.17
+      AUTOROUTE_SMTP_PORT: 25
       DMARC_IMAP_HOST: 10.200.0.16
       DMARC_IMAP_PORT: 993
     volumes:

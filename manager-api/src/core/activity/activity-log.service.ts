@@ -66,6 +66,7 @@ export const ACTIVITY_ACTIONS = [
   "backup.download-requested",
   "backup.retrieval-requested",
   "autoroute.folders-updated",
+  "autoroute.synced",
 ] as const;
 
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
