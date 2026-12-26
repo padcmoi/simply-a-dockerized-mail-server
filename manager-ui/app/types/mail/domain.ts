@@ -33,6 +33,8 @@ export interface OwnedDomain {
   id: number;
   domain: string;
   active: boolean;
+  // Sent by the personal space's overview only.
+  protected?: boolean;
   quota: string;
   userStartDate?: string | null;
   userEndDate?: string | null;

@@ -128,15 +128,18 @@ function openDomain(row: OwnedDomain) {
         </template>
 
         <template #domain="{ row }">
-          <FullTooltip :text="row.domain">
-            <UButton
-              color="primary"
-              variant="link"
-              class="p-0 font-medium"
-              :label="truncateChars(row.domain, 40)"
-              @click="openDomain(row)"
-            />
-          </FullTooltip>
+          <span class="inline-flex items-center gap-1.5">
+            <FullTooltip :text="row.domain">
+              <UButton
+                color="primary"
+                variant="link"
+                class="p-0 font-medium"
+                :label="truncateChars(row.domain, 40)"
+                @click="openDomain(row)"
+              />
+            </FullTooltip>
+            <ProtectedMark v-if="row.protected" />
+          </span>
         </template>
 
         <template #quota="{ row }">

@@ -38,6 +38,8 @@ export interface OwnedAlias {
   source: string;
   destination: string;
   domain: string;
+  // Sent by the personal space's overview only.
+  protected?: boolean;
   userStartDate?: string | null;
   userEndDate?: string | null;
   createdAt?: string;

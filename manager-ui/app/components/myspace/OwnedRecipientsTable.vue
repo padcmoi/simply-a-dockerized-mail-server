@@ -56,11 +56,14 @@ function occupancy(r: OwnedRecipient) {
       </template>
 
       <template #email="{ row }">
-        <FullTooltip :text="row.email">
-          <NuxtLink :to="`/my-space/recipients/${row.id}`" class="font-medium text-primary hover:underline">
-            {{ truncateChars(row.email, 44) }}
-          </NuxtLink>
-        </FullTooltip>
+        <span class="inline-flex items-center gap-1.5">
+          <FullTooltip :text="row.email">
+            <NuxtLink :to="`/my-space/recipients/${row.id}`" class="font-medium text-primary hover:underline">
+              {{ truncateChars(row.email, 44) }}
+            </NuxtLink>
+          </FullTooltip>
+          <ProtectedMark v-if="row.protected" />
+        </span>
       </template>
 
       <template #domain="{ row }">

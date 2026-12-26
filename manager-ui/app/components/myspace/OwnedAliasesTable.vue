@@ -46,11 +46,14 @@ const columns = computed<DataTableColumn<OwnedAlias>[]>(() => [
       </template>
 
       <template #source="{ row }">
-        <FullTooltip :text="row.source">
-          <NuxtLink :to="`/my-space/aliases/${row.id}`" class="font-medium text-primary hover:underline">
-            {{ truncateChars(row.source, 44) }}
-          </NuxtLink>
-        </FullTooltip>
+        <span class="inline-flex items-center gap-1.5">
+          <FullTooltip :text="row.source">
+            <NuxtLink :to="`/my-space/aliases/${row.id}`" class="font-medium text-primary hover:underline">
+              {{ truncateChars(row.source, 44) }}
+            </NuxtLink>
+          </FullTooltip>
+          <ProtectedMark v-if="row.protected" />
+        </span>
       </template>
 
       <template #destination="{ row }">

@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - feat(ui): the edit page of a domain's alias is split into routed tabs, General, Owner and Validity, postmaster@ keeping General and Validity (26-12-2026)
 - feat(ui): the My space page of an owned alias is split into routed tabs, General and Validity, like the My space page of a mailbox (26-12-2026)
 - feat(api): `GET /auth/jwt/me/overview` says for each owned domain, mailbox and alias whether it is `protected` (26-12-2026)
+- feat(ui): in My space, a protected mailbox, alias or domain shows a shield right after its name in its table (26-12-2026)
 
 ### Changed
 

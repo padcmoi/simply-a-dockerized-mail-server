@@ -45,6 +45,8 @@ export interface OwnedRecipientSummary {
   email: string;
   domain: string;
   active: boolean;
+  // Sent by the personal space's overview only.
+  protected?: boolean;
   quota: string;
   userStartDate?: string | null;
   userEndDate?: string | null;
