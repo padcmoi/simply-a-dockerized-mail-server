@@ -6,7 +6,7 @@ import { buildHarness, ROOT, USER, type Harness } from "../helpers/e2e";
 
 const base = "/api/v1/my-space";
 
-type Method = "get" | "patch" | "delete" | "post";
+type Method = "get" | "patch" | "delete" | "post" | "put";
 
 describe("MySpaceController (e2e: auth + behavior)", () => {
   let h: Harness;
@@ -20,6 +20,8 @@ describe("MySpaceController (e2e: auth + behavior)", () => {
     getAlias: vi.fn(),
     updateAlias: vi.fn(),
     deleteAlias: vi.fn(),
+    autoroute: vi.fn(),
+    setAutorouteFolders: vi.fn(),
   };
 
   beforeAll(async () => {
@@ -37,6 +39,7 @@ describe("MySpaceController (e2e: auth + behavior)", () => {
     if (m === "get") return api().get(path);
     if (m === "delete") return api().delete(path);
     if (m === "post") return api().post(path);
+    if (m === "put") return api().put(path);
     return api().patch(path);
   };
 
@@ -49,6 +52,8 @@ describe("MySpaceController (e2e: auth + behavior)", () => {
     { name: "GET recipient", method: "get", path: `${base}/recipients/5` },
     { name: "PATCH recipient", method: "patch", path: `${base}/recipients/5` },
     { name: "DELETE recipient", method: "delete", path: `${base}/recipients/5` },
+    { name: "GET recipient auto-routing", method: "get", path: `${base}/recipients/5/autoroute` },
+    { name: "PUT recipient auto-routing", method: "put", path: `${base}/recipients/5/autoroute` },
     { name: "GET alias", method: "get", path: `${base}/aliases/7` },
     { name: "PATCH alias", method: "patch", path: `${base}/aliases/7` },
     { name: "DELETE alias", method: "delete", path: `${base}/aliases/7` },
@@ -174,6 +179,38 @@ describe("MySpaceController (e2e: auth + behavior)", () => {
     it("400 when :id is not an integer", async () => {
       await api().delete(`${base}/recipients/abc`).set("Authorization", user()).expect(400);
       expect(svc.deleteRecipient).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("/recipients/:id/autoroute", () => {
+    it("GET forwards the caller id + the recipient id", async () => {
+      svc.autoroute.mockResolvedValueOnce({ folders: [], rules: [] });
+      await api().get(`${base}/recipients/5/autoroute`).set("Authorization", user()).expect(200, { folders: [], rules: [] });
+      expect(svc.autoroute).toHaveBeenCalledWith(USER.id, 5);
+    });
+
+    it("PUT forwards the caller id, the recipient id and the folders", async () => {
+      svc.setAutorouteFolders.mockResolvedValueOnce({ folders: [], rules: [] });
+      await api()
+        .put(`${base}/recipients/5/autoroute`)
+        .set("Authorization", user())
+        .send({ folders: ["Factures", "Été/Août"] })
+        .expect(200);
+      expect(svc.setAutorouteFolders).toHaveBeenCalledWith(USER.id, 5, ["Factures", "Été/Août"]);
+    });
+
+    it("PUT accepts an empty list, which turns every folder off", async () => {
+      svc.setAutorouteFolders.mockResolvedValueOnce({ folders: [], rules: [] });
+      await api().put(`${base}/recipients/5/autoroute`).set("Authorization", user()).send({ folders: [] }).expect(200);
+      expect(svc.setAutorouteFolders).toHaveBeenCalledWith(USER.id, 5, []);
+    });
+
+    it("PUT: 400 on a missing list, a name with a line break or an unknown field, service untouched", async () => {
+      svc.setAutorouteFolders.mockClear();
+      for (const body of [{}, { folders: ["a\nb"] }, { folders: [""] }, { folders: [], extra: 1 }]) {
+        await api().put(`${base}/recipients/5/autoroute`).set("Authorization", user()).send(body).expect(400);
+      }
+      expect(svc.setAutorouteFolders).not.toHaveBeenCalled();
     });
   });
 
