@@ -198,6 +198,9 @@ export interface Locales {
       folderOff: string;
       folderOffHint: string;
       rewritten: string;
+      ruleCount: string;
+      disableTitle: string;
+      disableConfirm: string;
     };
     alias: {
       loadFailed: string;

@@ -64,11 +64,61 @@ describe("useMailboxAutoroute", () => {
     await settle();
     expect(call).toHaveBeenLastCalledWith(PATH, {
       method: "PUT",
-      body: { folders: ["Factures"] },
+      body: { folders: ["Factures"], deleteRulesOf: [] },
     });
     expect(folders.value[0]).toEqual({ name: "Factures", enabled: true });
     expect(rules.value[0]?.folderEnabled).toBe(true);
     expect(add).toHaveBeenCalledWith({ title: "myspace.autoroute.saved", color: "success" });
+  });
+
+  it("counts the AUTOROUTER rules of each folder", async () => {
+    call.mockResolvedValueOnce({
+      folders: state([]).folders,
+      rules: [
+        ...state([]).rules,
+        { sender: "shop@example.net", folder: "Factures", condition: null, disabled: true, folderEnabled: false },
+        { sender: "news@example.org", folder: "Été/Août", condition: null, disabled: false, folderEnabled: false },
+      ],
+    });
+    const { ruleCounts } = useMailboxAutoroute(
+      () => PATH,
+      () => TOPIC
+    );
+    await settle();
+    expect(ruleCounts.value).toEqual({ Factures: 2, "Été/Août": 1 });
+  });
+
+  it("asks the save that switches a folder off to delete its rules, once", async () => {
+    call.mockResolvedValueOnce(state(["Factures"]));
+    const { toggle } = useMailboxAutoroute(
+      () => PATH,
+      () => TOPIC
+    );
+    await settle();
+    toggle("Factures", false);
+    await settle();
+    expect(call).toHaveBeenLastCalledWith(PATH, { method: "PUT", body: { folders: [], deleteRulesOf: ["Factures"] } });
+    toggle("Été/Août", true);
+    await settle();
+    expect(call).toHaveBeenLastCalledWith(PATH, { method: "PUT", body: { folders: ["Été/Août"], deleteRulesOf: [] } });
+  });
+
+  it("keeps the rules of a folder switched back on before the save goes", async () => {
+    let flush: () => Promise<void> = async () => undefined;
+    vi.stubGlobal("useAutosave", (fn: () => Promise<void>) => {
+      flush = fn;
+      return () => undefined;
+    });
+    call.mockResolvedValueOnce(state(["Factures"]));
+    const { toggle } = useMailboxAutoroute(
+      () => PATH,
+      () => TOPIC
+    );
+    await settle();
+    toggle("Factures", false);
+    toggle("Factures", true);
+    await flush();
+    expect(call).toHaveBeenLastCalledWith(PATH, { method: "PUT", body: { folders: ["Factures"], deleteRulesOf: [] } });
   });
 
   it("ignores the answer to a save sent before the last flip", async () => {

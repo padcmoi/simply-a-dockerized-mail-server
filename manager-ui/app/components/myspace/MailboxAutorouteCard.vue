@@ -1,14 +1,39 @@
 <script setup lang="ts">
 const emit = defineEmits<{ toggle: [name: string, enabled: boolean] }>();
 
-const { folders } = defineProps<{
+const { folders, ruleCounts } = defineProps<{
   folders: AutorouteFolder[];
+  // AUTOROUTER rules per folder: switching one off deletes them.
+  ruleCounts: Record<string, number>;
   loading: boolean;
   loadFailed: boolean;
   saving: boolean;
 }>();
 
 const { t } = useI18n();
+
+// The folder whose switch-off, rules included, waits for a confirmation.
+const pendingOff = ref<{ name: string; count: number } | null>(null);
+const confirmOpen = computed({
+  get: () => pendingOff.value !== null,
+  set: (open: boolean) => {
+    if (!open) pendingOff.value = null;
+  },
+});
+
+function flip(name: string, enabled: boolean) {
+  const count = ruleCounts[name] ?? 0;
+  if (!enabled && count > 0) {
+    pendingOff.value = { name, count };
+    return;
+  }
+  emit("toggle", name, enabled);
+}
+
+function confirmOff() {
+  if (pendingOff.value) emit("toggle", pendingOff.value.name, false);
+  pendingOff.value = null;
+}
 </script>
 
 <template>
@@ -47,14 +72,27 @@ const { t } = useI18n();
           <span class="flex items-center gap-2 min-w-0">
             <UIcon :name="folder.enabled ? 'i-lucide-folder-check' : 'i-lucide-folder'" class="size-4 text-muted shrink-0" />
             <TruncatedText :text="folder.name" :limit="40" />
+            <UTooltip
+              v-if="ruleCounts[folder.name]"
+              :text="t('myspace.autoroute.ruleCount', { count: ruleCounts[folder.name] ?? 0 })"
+            >
+              <UBadge color="neutral" variant="subtle" size="sm" class="shrink-0">{{ ruleCounts[folder.name] }}</UBadge>
+            </UTooltip>
           </span>
           <USwitch
             :model-value="folder.enabled"
             :aria-label="folder.name"
-            @update:model-value="(value: boolean) => emit('toggle', folder.name, value)"
+            @update:model-value="(value: boolean) => flip(folder.name, value)"
           />
         </li>
       </ul>
     </div>
+
+    <ConfirmModal
+      v-model:open="confirmOpen"
+      :title="t('myspace.autoroute.disableTitle', { folder: pendingOff?.name ?? '' })"
+      :description="t('myspace.autoroute.disableConfirm', { folder: pendingOff?.name ?? '', count: pendingOff?.count ?? 0 })"
+      @confirm="confirmOff"
+    />
   </UCard>
 </template>

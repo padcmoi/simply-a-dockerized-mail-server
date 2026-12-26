@@ -49,7 +49,7 @@ export default {
   },
   autoroute: {
     title: "Auto-routing",
-    hint: "When you move a message from the Inbox into a folder switched on here, every new message from the same sender lands straight in it. Into a folder left off, the message is only moved, with no rule. To undo a rule, move a message from that sender back to the Inbox.",
+    hint: "When you move a message from the Inbox into a folder switched on here, every new message from the same sender lands straight in it. Into a folder left off, the message is only moved, with no rule. To undo a rule, move a message from that sender back to the Inbox. Switching a folder off deletes its rules, and a folder deleted from your mail client leaves this list with its rules.",
     empty: "This mailbox has no folder of its own yet. Create some from your mail client: they will show up here.",
     loadFailed: "Could not read the auto-routing of this mailbox.",
     saved: "Auto-routing folders saved.",
@@ -66,6 +66,10 @@ export default {
     folderOff: "Folder switched off",
     folderOffHint: "The rule still files the mail, but moving a message into this folder no longer writes a rule.",
     rewritten: "Condition edited",
+    ruleCount: "Auto-routing rules: {count}",
+    disableTitle: "Switch off “{folder}”?",
+    disableConfirm:
+      "The auto-routing rules of this folder ({count}) will be deleted: new messages from these senders will land in the Inbox again. The messages already filed stay in the folder.",
   },
   alias: {
     loadFailed: "Could not load this alias.",
