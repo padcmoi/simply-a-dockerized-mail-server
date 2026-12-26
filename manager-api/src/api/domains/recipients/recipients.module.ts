@@ -11,6 +11,7 @@ import { DomainsDelegationsModule } from "../delegations/delegations.module";
 import { RecipientsController } from "./recipients.controller";
 import { RecipientsService } from "./recipients.service";
 import { ActivityLogModule } from "../../../core/activity/activity-log.module";
+import { AutorouteModule } from "../../../core/autoroute/autoroute.module";
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { ActivityLogModule } from "../../../core/activity/activity-log.module";
     TypeOrmModule.forFeature([VirtualUser, VirtualDomain, VirtualQuotaUser, Account]),
     CustomPermissionGuardModule,
     ActivityLogModule,
+    AutorouteModule,
     MailStorageModule,
     DomainsDelegationsModule,
   ],

@@ -1,6 +1,7 @@
 import { ProtectionService } from "../../core/protection/protection.service";
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Put, Req } from "@nestjs/common";
 import type { Request } from "express";
+import { UpdateAutorouteDto, updateAutorouteSchema } from "../../core/autoroute/autoroute.validation";
 import { ZodValidationPipe } from "../../core/common/zod.pipe";
 import { CreateAliasDto, createAliasSchema } from "../domains/aliases/aliases.validation";
 import { CreateRecipientDto, createRecipientSchema } from "../domains/recipients/recipients.validation";
@@ -19,14 +20,7 @@ import {
   UpdateMyRecipientDocs,
 } from "./my-space.openapi";
 import { MySpaceService } from "./my-space.service";
-import {
-  UpdateMyAliasDto,
-  UpdateMyAutorouteDto,
-  UpdateMyRecipientDto,
-  updateMyAliasSchema,
-  updateMyAutorouteSchema,
-  updateMyRecipientSchema,
-} from "./my-space.validation";
+import { UpdateMyAliasDto, UpdateMyRecipientDto, updateMyAliasSchema, updateMyRecipientSchema } from "./my-space.validation";
 
 type AuthedRequest = Request & {
   user: { id: string; email: string; isRoot: boolean };
@@ -103,7 +97,7 @@ export class MySpaceController {
   async updateAutoroute(
     @Req() req: AuthedRequest,
     @Param("id", ParseIntPipe) id: number,
-    @Body(new ZodValidationPipe(updateMyAutorouteSchema)) body: UpdateMyAutorouteDto
+    @Body(new ZodValidationPipe(updateAutorouteSchema)) body: UpdateAutorouteDto
   ) {
     await this.protection.assertUnprotected("recipient", id);
     return this.svc.setAutorouteFolders(req.user.id, id, body.folders);

@@ -8,7 +8,7 @@ const DOMAIN_ID = 12;
 const FQDN = "example.com";
 const base = `/api/v1/domains/${DOMAIN_ID}/recipients`;
 
-type Method = "get" | "post" | "patch" | "delete";
+type Method = "get" | "post" | "patch" | "put" | "delete";
 
 describe("RecipientsController (e2e: auth + ACL + behavior)", () => {
   let h: Harness;
@@ -21,6 +21,8 @@ describe("RecipientsController (e2e: auth + ACL + behavior)", () => {
     create: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
+    autoroute: vi.fn(),
+    setAutorouteFolders: vi.fn(),
   };
 
   beforeAll(async () => {
@@ -48,7 +50,9 @@ describe("RecipientsController (e2e: auth + ACL + behavior)", () => {
         ? agent.post(path)
         : m === "patch"
           ? agent.patch(path)
-          : agent.delete(path);
+          : m === "put"
+            ? agent.put(path)
+            : agent.delete(path);
   };
   // The whole chain a non-root needs on a :domainId route for a resource that
   // is not `domain` itself (see DomainPermissionGuard): global domains:access
@@ -68,6 +72,8 @@ describe("RecipientsController (e2e: auth + ACL + behavior)", () => {
     { name: "POST create", method: "post", path: base },
     { name: "PATCH :id", method: "patch", path: `${base}/5` },
     { name: "DELETE :id", method: "delete", path: `${base}/5` },
+    { name: "GET :id/autoroute", method: "get", path: `${base}/5/autoroute` },
+    { name: "PUT :id/autoroute", method: "put", path: `${base}/5/autoroute` },
   ];
 
   describe("auth (401)", () => {
@@ -217,6 +223,49 @@ describe("RecipientsController (e2e: auth + ACL + behavior)", () => {
     it("400 when :id is not an integer", async () => {
       await api().delete(`${base}/abc`).set("Authorization", root()).expect(400);
       expect(svc.remove).not.toHaveBeenCalled();
+    });
+  });
+  describe("GET + PUT /:id/autoroute", () => {
+    const state = { folders: [{ name: "Factures", enabled: true }], rules: [] };
+
+    it("200 for ROOT, forwards id + domain to the service", async () => {
+      svc.resolveDomain.mockResolvedValueOnce(FQDN);
+      svc.autoroute.mockResolvedValueOnce(state);
+      const res = await api().get(`${base}/5/autoroute`).set("Authorization", root()).expect(200);
+      expect(res.body).toEqual(state);
+      expect(svc.autoroute).toHaveBeenCalledWith(5, FQDN);
+    });
+
+    it("200 for ROOT on PUT, forwards id + domain + the folders to the service", async () => {
+      svc.resolveDomain.mockResolvedValueOnce(FQDN);
+      svc.setAutorouteFolders.mockResolvedValueOnce(state);
+      const res = await api()
+        .put(`${base}/5/autoroute`)
+        .set("Authorization", root())
+        .send({ folders: ["Factures"] })
+        .expect(200);
+      expect(res.body).toEqual(state);
+      expect(svc.setAutorouteFolders).toHaveBeenCalledWith(5, FQDN, ["Factures"]);
+    });
+
+    it("reads with recipients:view-recipient, writes only with recipients:edit-recipient", async () => {
+      grant("view-recipient");
+      svc.resolveDomain.mockResolvedValue(FQDN);
+      svc.autoroute.mockResolvedValueOnce(state);
+      await api().get(`${base}/5/autoroute`).set("Authorization", user()).expect(200);
+      await api().put(`${base}/5/autoroute`).set("Authorization", user()).send({ folders: [] }).expect(403);
+      expect(svc.setAutorouteFolders).not.toHaveBeenCalled();
+    });
+
+    it("400 on a body that is not a list of folder names", async () => {
+      await api()
+        .put(`${base}/5/autoroute`)
+        .set("Authorization", root())
+        .send({ folders: ["a\nb"] })
+        .expect(400);
+      await api().put(`${base}/5/autoroute`).set("Authorization", root()).send({ folders: "Factures" }).expect(400);
+      await api().put(`${base}/5/autoroute`).set("Authorization", root()).send({ folders: [], extra: 1 }).expect(400);
+      expect(svc.setAutorouteFolders).not.toHaveBeenCalled();
     });
   });
 });
