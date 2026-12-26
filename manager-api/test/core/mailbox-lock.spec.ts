@@ -33,7 +33,11 @@ describe("withMailboxLock", () => {
         events.push(`${name} out`);
       });
     await Promise.all([hold("a"), hold("b")]);
-    expect(events).toEqual(["a in", "a out", "b in", "b out"]);
+    // Which waiter flock lets in first is up to the kernel; never both at once.
+    expect([
+      ["a in", "a out", "b in", "b out"],
+      ["b in", "b out", "a in", "a out"],
+    ]).toContainEqual(events);
   });
 
   it("waits for a flock(1) another process holds on the same file, as the Dovecot hooks take it", async () => {

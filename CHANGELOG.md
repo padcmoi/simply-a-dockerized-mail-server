@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - test(autorouter): the autorouter suite checks that a rule write waits for the mailbox's lock and leaves no temporary file, and, against the running manager-api, that switching a folder off or all off deletes its rules, a renamed folder keeps them, one thrown into the Trash loses them, and the sweep deletes those of a deleted folder, journals it and sends the notice (26-12-2026)
+- test(api): the check that the mailbox lock lets one holder in at a time accepts either holder first, the order in which flock lets two waiters in being the kernel's (26-12-2026)
 
 ### Fixed
 
