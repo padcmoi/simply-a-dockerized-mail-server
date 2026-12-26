@@ -4,6 +4,8 @@
 #   * user folder -> INBOX       => delete the rule
 #   * system folder -> INBOX     => keep the rule (Junk unblock, undelete,
 #                                   unarchive, draft-edit, all left alone)
+#   * INBOX -> folder not in sieve/autoroute.folders => no rule, an existing
+#                                   rule for the sender stays where it was
 
 t_autorouter_create() {
   section "AUTOROUTER triggers"
@@ -73,7 +75,27 @@ t_autorouter_keep_on_system_source() {
   done
 }
 
+t_autorouter_folder_not_enabled() {
+  docker exec mail-dovecot doveadm mailbox create -u "$(email_of at4)" -s DN >/dev/null 2>&1 || true
+  inject_mail at4 INBOX "autoroute-closed@example.com" "autoroute-closed-$$"
+  imap_move at4 INBOX DN >/dev/null 2>&1 || true
+  inject_mail at4 INBOX "autoroute-victim@example.com" "autoroute-closed-victim-$$"
+  imap_move at4 INBOX DN >/dev/null 2>&1 || true
+  sleep 3
+  if sieve_script at4 | grep -q 'AUTOROUTER .* autoroute-closed@example.com'; then
+    fail "autorouter.folder_not_enabled" "rule written for a folder left off"
+  else
+    pass "autorouter.folder_not_enabled" "INBOX -> DN wrote no rule"
+  fi
+  if sieve_script at4 | grep -q 'AUTOROUTER DA autoroute-victim@example.com'; then
+    pass "autorouter.folder_not_enabled.keeps_rule" "the DA rule stayed"
+  else
+    fail "autorouter.folder_not_enabled.keeps_rule" "script: $(sieve_script at4 | tr '\n' '|')"
+  fi
+}
+
 t_autorouter_create
 t_autorouter_update
 t_autorouter_undo_user_folder
 t_autorouter_keep_on_system_source
+t_autorouter_folder_not_enabled

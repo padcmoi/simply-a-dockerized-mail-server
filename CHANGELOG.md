@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - 2026-12-26
+
+### Added
+
+- feat(autorouter): moving a mail out of the Inbox writes or changes the sender's AUTOROUTER rule only when the destination folder is listed in the mailbox's sieve/autoroute.folders, which no mailbox has until its owner opens folders to auto-routing, and undoing a rule by moving a mail back to the Inbox is unchanged (26-12-2026)
+
 ## [2.1.1] - 2026-12-26
 
 ### Fixed

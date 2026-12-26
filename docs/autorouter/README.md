@@ -8,11 +8,16 @@ The rules show up in Roundcube **Settings -> Filters**, named
 `AUTOROUTER <folder> <sender>`, so the user can edit or delete them by
 hand alongside their hand-crafted filters.
 
+Only the folders the mailbox owner opened to auto-routing take part: see
+[Folders open to auto-routing](#folders-open-to-auto-routing). Every other
+folder, and every folder by default, takes a moved mail as a plain move.
+
 ## Behaviour matrix
 
 | user action                                                                                               | effect on the AUTOROUTER rule for that sender                                                                  |
 | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | drag mail from `INBOX` to a USER folder (e.g. `DA`)                                                       | **create** rule `AUTOROUTER DA <sender>`                                                                       |
+| drag mail from `INBOX` to a USER folder not opened to auto-routing                                        | no-op: no rule, no postmaster notice; a rule the sender already has stays where it was                         |
 | drag mail from `INBOX` to a USER folder when an existing rule already files that mail (e.g. `@domain`)    | no-op: no rule, no postmaster notice (see [Existing rules win](#existing-rules-win))                           |
 | drag mail from `INBOX` to a different USER folder (e.g. `DF`)                                             | **update** the rule in place to `AUTOROUTER DF <sender>` -- no duplicate, no leftover from the previous folder |
 | drag mail from `INBOX` to a SYSTEM folder (`Drafts`, `Sent`, `Junk`, `Trash`, `Archive`, `Keep`)          | no-op                                                                                                          |
@@ -41,6 +46,8 @@ IMAP COPY/MOVE event
 |   trigger 3 (`name=*, from=INBOX, causes=COPY`)                |
 |     -> auto-route.sieve  -> auto-route-pipe.sh                 |
 |        (skip if destination is a system folder)                |
+|        -> stop here unless the destination is listed in        |
+|           ~/sieve/autoroute.folders                           |
 |        -> sieve-test runs the user's active script on the      |
 |           moved mail; stop here if a rule already files it     |
 |        -> hook 10, then hook 20 (postmaster notice)            |
@@ -69,6 +76,32 @@ IMAP COPY/MOVE event
 sievec recompiles to .svbin so the next delivery uses the updated rule
 without waiting for dovecot to notice the file change.
 ```
+
+## Folders open to auto-routing
+
+The owner of a mailbox chooses, in the manager (**My space -> the
+mailbox -> Auto-routing**), the folders that accept auto-routing. The
+choice lives in the mailbox itself, `~/sieve/autoroute.folders`, one
+folder per line, under the name a mail client shows (`Été/Août`, with
+`/` between levels), which is also the name Dovecot hands
+`auto-route-pipe.sh` for the destination. On disk the folder is
+`.&AMk-t&AOk-.Ao&APs-t`: the manager decodes that modified UTF-7 before
+it writes the file.
+
+- No file, or a destination not in it: the pipe stops before anything
+  else, no rule is written and no notice is sent. A mailbox upgraded
+  from an earlier version has no file, so no folder takes part until
+  its owner switches one on.
+- A folder in the file behaves exactly as described above: create, or
+  move the sender's rule to that folder.
+- Undoing is not gated: moving a mail from a user folder back to
+  `INBOX` still deletes the sender's rule, whatever the folder.
+- The rules already written keep filing mail whatever the file says;
+  the file only decides whether a move writes or changes one.
+
+The manager also lists every `AUTOROUTER` rule of the mailbox, sender
+and folder, read from the active script; rules are still edited and
+deleted from Roundcube or by moving a mail back to `INBOX`.
 
 ## Existing rules win
 
@@ -204,8 +237,10 @@ do" obvious at a glance. The user can:
 
 ## How it is tested
 
-See [tests/05-autorouter.sh](../../tests/05-autorouter.sh). All four
-behaviours (create, update, undo from user folder, keep on system
-folder for Junk/Trash/Drafts/Archive) have a dedicated check. The
+See [tests/05-autorouter.sh](../../tests/05-autorouter.sh). Every
+behaviour (create, update, undo from user folder, keep on system
+folder for Junk/Trash/Drafts/Archive, no rule for a folder left off)
+has a dedicated check. The fixtures open `DA` and `DF` to
+auto-routing. The
 existence check has no automated check yet; it was verified by hand on
 a live mailbox with `contains`, `matches` and `is equal to` filters.
