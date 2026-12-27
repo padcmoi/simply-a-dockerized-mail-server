@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - 2026-12-27
+
+### Fixed
+
+- fix(docs): the outbound relays of 2.1 get their own documentation folder, docs/relay, listed in the docs index and linked from the README, with one page per compatible relay giving what to type in the manager, what to do at the provider, the DNS records and what to know, and a README that indexes them and tells what the relay mode does and cannot do, how to switch and how to check the route of the mail (27-12-2026)
+
 ## [2.1.1] - 2026-12-26
 
 ### Fixed

@@ -279,7 +279,8 @@ Three honest ways out, in order of effect:
    and your identity; you borrow nothing but the IP reputation. Since 2.1 it is
    built in: **Configuration > Postfix > Outbound mail**, relay mode, one to five
    relays tried in order, then the provider's `include:` in each domain's SPF
-   and the domain authenticated at the provider. Inbound mail stays with you.
+   and the domain authenticated at the provider (see [relay/](../relay/)).
+   Inbound mail stays with you.
    This is the only lever that reliably changes the outcome once everything else
    is done.
 2. **Ask the provider for a different IP.** Free to try, but a lottery: you often

@@ -23,7 +23,8 @@ Placeholders to substitute:
 | `<DOMAIN>` | TXT  | `v=spf1 mx ip4:<MAIL_PUBLIC_IP> -all` |
 
 In relay mode (manager, **Configuration > Postfix > Outbound mail**), add each
-relay's mechanism, as its provider documents it, before `-all`. With Brevo:
+relay's mechanism, as its provider documents it, before `-all` (see
+[docs/relay/](docs/relay/) for the relays and their setup). With Brevo:
 
 | Name       | Type | Value                                                       |
 | ---------- | ---- | ----------------------------------------------------------- |

@@ -100,6 +100,9 @@ since the save button covers the three. Any other segment is a 404.
 
 ### Outbound mail: local or relay
 
+The relays themselves, provider by provider, what the relay mode can and cannot
+do and how to check it: [relay/](../relay/). This section describes the screen.
+
 - **Local**, the default and the only mode before 2.1. Postfix hands every
   message to the recipient's own server, from the server's address. Its reverse
   DNS, its HELO name and its reputation decide where the mail lands (see

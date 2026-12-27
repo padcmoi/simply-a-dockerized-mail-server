@@ -66,6 +66,10 @@ $EDITOR .env              # set MAIL_HOSTNAME, MAIL_PUBLIC_IP, TLS_CERT_NAME, MA
 See [INSTALL.md](INSTALL.md) for a full step-by-step and [DOMAIN_DNS.md](DOMAIN_DNS.md)
 for the DNS records per hosted domain.
 
+To send through a relay such as Brevo, Amazon SES or Mailgun, when the server's
+address is new, listed or refused by a provider, see [docs/relay/](docs/relay/):
+the compatible relays and what the relay mode can and cannot do.
+
 ## Updating
 
 ```bash

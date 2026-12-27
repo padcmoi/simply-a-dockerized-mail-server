@@ -42,12 +42,19 @@ or test it.
     honestly left when everything is green and mail still lands in spam.
     The manager runs most of these checks per domain under
     Domain > Deliverability.
-12. [api/acl.md](api/acl.md) -- control plane, not mail: manager-api's
+12. [relay/](relay/) -- outbound relays, since 2.1: one page per relay the
+    manager knows (Brevo, Amazon SES, Scaleway, Mailgun, SendGrid, Postmark,
+    Mailjet, SparkPost, SMTP2GO, Elastic Email, Mandrill, Google Workspace, and
+    any other) with what to type in the manager, what to do at the provider, the
+    DNS records and what to know. Its README is the index, and says what the
+    relay mode does and cannot do, how to switch, and how to check that mail
+    really leaves through the relay.
+13. [api/acl.md](api/acl.md) -- control plane, not mail: manager-api's
     permission model. Resources, the named action each one offers (no
     generic `read`/`create`/`modify`/`delete` anywhere), the root and
     domain-owner bypasses, and a generated table of every API route with
     the exact permissions it demands.
-13. [manager/](manager/) -- the web console, page by page: how you get in,
+14. [manager/](manager/) -- the web console, page by page: how you get in,
     the shell every page renders inside, domains, mailboxes, accounts,
     groups, support, the server-wide tools and the configuration. It also
     holds [manager/branding.md](manager/branding.md): the icon, the logo and

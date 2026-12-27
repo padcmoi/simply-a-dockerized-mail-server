@@ -123,7 +123,8 @@ In relay mode (since 2.1, **Configuration > Postfix > Outbound mail**), the last
 leg changes for mail whose sender is an active hosted domain: postfix hands it
 to the configured relays, in order, over TLS with SASL credentials, instead of
 the recipient's MX. Bounces and forwards from outside senders keep going out
-directly. See [manager/configuration.md](../manager/configuration.md).
+directly. See [relay/](../relay/) for the compatible relays and
+[manager/configuration.md](../manager/configuration.md) for the screen.
 
 ### Sieve-driven outbound side effects
 
