@@ -7,7 +7,8 @@ interface, improve the documentation or write a test, you are welcome.
 
 ## Why changes come here
 
-A server receives its updates with `./update.sh`, which pulls this repository.
+A server receives its updates with `./update.sh`, which puts it on the `master`
+branch of this repository.
 A server whose code was changed by hand falls off that path
 ([README.md](README.md#updating)). So a change that is useful to your server is
 best proposed here: once merged, every server gets it, yours included, and it

@@ -77,14 +77,17 @@ the compatible relays and what the relay mode can and cannot do.
 ./update.sh ui api   # only the manager, when the release notes say so
 ```
 
-`update.sh` runs `git pull` on the branch the server is on, then rebuilds. It is
-the only way a server receives the fixes and the features of this repository.
+`update.sh` fetches the `master` branch of this repository and puts the server
+on it, then rebuilds. A server left on another branch, such as a release under
+test, goes back to the last published version, and a `master` rewritten and
+force-pushed is taken as it is. It is the only way a server receives the fixes
+and the features of this repository.
 
 > [!IMPORTANT]
 > **A server whose code was modified no longer receives the updates of this
-> repository.** Git refuses to pull over a file changed by hand that the
+> repository.** Git refuses to switch over a file changed by hand that the
 > update changes too, and `update.sh` stops there, leaving the server on its
-> old version. Where the pull does go through, the server builds the update
+> old version. Where the switch does go through, the server builds the update
 > mixed with the local change, a combination nobody has tested, which the next
 > update can break.
 >

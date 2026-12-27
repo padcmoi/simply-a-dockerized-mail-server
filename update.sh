@@ -26,7 +26,10 @@ done
 
 [ "$FULL" -eq 0 ] || [ "$#" -eq 1 ] || usage
 
-git pull
+# Always lands on the published master, whatever branch the server was on and
+# even when master was rewritten and force-pushed: a plain pull would refuse.
+git fetch --force --tags origin master
+git checkout -B master --track origin/master
 
 if [ "$FULL" -eq 1 ]; then
 	"${COMPOSE[@]}" build
