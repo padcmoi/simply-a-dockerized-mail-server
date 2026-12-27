@@ -101,6 +101,29 @@ and the features of this repository.
 > described in [CONTRIBUTING.md](CONTRIBUTING.md). Once merged, every server
 > gets it with its next update.
 
+### Testing a pre-release
+
+```bash
+./update-prerelease.sh full     # same arguments as update.sh
+```
+
+`update-prerelease.sh` puts the server on the version being prepared, above the
+last one published on `master`:
+
+1. the `release/X.Y.Z` or `hotfix/X.Y.Z` branch of this repository with the
+   highest version;
+2. when there is no such branch, the `vX.Y.Z-rc.N` tag with the highest
+   version, `2.2.0-rc.10` above `2.2.0-rc.2`, the server left on that very
+   commit.
+
+A branch or a release candidate whose version `master` already carries is not a
+pre-release and is left aside. When there is none, the script says so and
+changes nothing: it never falls back on `master`.
+
+`./update.sh` brings the server back to the published version. When the
+pre-release changed the database, the database stays as the pre-release left
+it.
+
 ## Contributing
 
 Simply Mail Server is an open project, built to become a complete mail platform

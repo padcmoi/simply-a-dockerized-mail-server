@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - feat(ui): in My space, a protected mailbox, alias or domain shows a shield right after its name in its table [e02c3f0](https://github.com/padcmoi/simply-a-dockerized-mail-server/commit/e02c3f04779bf90403dea597da140737b5c435ab) (26-12-2026)
 - feat(ui): a search field above the auto-routing folders narrows the list to the folders whose name holds what is typed, case and accents ignored [2eceaf5](https://github.com/padcmoi/simply-a-dockerized-mail-server/commit/2eceaf53f32071b4a01e77f801fdff3fa39320cf) (26-12-2026)
 - feat(update): update.sh always puts the server on the published master, fetched with its tags and taken as it is even when rewritten and force-pushed, so a server left on a release branch under test goes back to the last published version at its next update, where it pulled the branch the server was on (27-12-2026)
+- feat(update): update-prerelease.sh puts a server on the version being prepared, the release/X.Y.Z or hotfix/X.Y.Z branch with the highest version above the one published on master, or when there is no such branch the highest vX.Y.Z-rc.N tag, with the arguments of update.sh, and changes nothing when there is no pre-release (27-12-2026)
 
 ### Changed
 
