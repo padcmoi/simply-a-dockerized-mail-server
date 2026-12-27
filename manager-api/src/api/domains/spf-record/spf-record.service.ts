@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { promises as dns } from "dns";
+import { freshDns } from "../../../core/dns/fresh-dns";
 
 function ipNumber(ip: string): number | null {
   const parts = ip.split(".").map(Number);
@@ -57,7 +57,7 @@ export function recommendedSpfRecord(published: string | null, ips: string[], re
 export class SpfRecordService {
   async txt(name: string): Promise<{ records: string[]; error: string | null }> {
     try {
-      const records = (await dns.resolveTxt(name)).map((chunks) => chunks.join("").trim());
+      const records = (await freshDns.resolveTxt(name)).map((chunks) => chunks.join("").trim());
       return { records: records.filter((record) => /^v=spf1(\s|$)/i.test(record)), error: null };
     } catch (e) {
       return { records: [], error: (e as NodeJS.ErrnoException).code ?? (e as Error).message };
@@ -65,11 +65,11 @@ export class SpfRecordService {
   }
 
   async addresses(host: string): Promise<string[]> {
-    return dns.resolve4(host).catch(() => [] as string[]);
+    return freshDns.resolve4(host).catch(() => [] as string[]);
   }
 
   async exchanges(domain: string): Promise<string[]> {
-    const hosts = await dns.resolveMx(domain).catch(() => [] as { exchange: string }[]);
+    const hosts = await freshDns.resolveMx(domain).catch(() => [] as { exchange: string }[]);
     return (await Promise.all(hosts.map((host) => this.addresses(host.exchange)))).flat();
   }
 

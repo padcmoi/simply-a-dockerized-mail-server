@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { promises as dns } from "dns";
+import { freshDns } from "../../src/core/dns/fresh-dns";
 import {
   DmarcRecordService,
   parseDmarcTags,
@@ -56,7 +56,7 @@ describe("DmarcRecordService", () => {
   beforeEach(() => vi.restoreAllMocks());
 
   it("describes the record from what DNS publishes", async () => {
-    vi.spyOn(dns, "resolveTxt").mockResolvedValue([
+    vi.spyOn(freshDns, "resolveTxt").mockResolvedValue([
       ["google-site-verification=1"],
       ["v=DMARC1; p=reject; ", "rua=mailto:dmarc_reports@x.test"],
     ]);
@@ -68,18 +68,18 @@ describe("DmarcRecordService", () => {
       reportsHere: true,
       error: null,
     });
-    expect(dns.resolveTxt).toHaveBeenCalledWith("_dmarc.x.test");
+    expect(freshDns.resolveTxt).toHaveBeenCalledWith("_dmarc.x.test");
   });
 
   it("says why nothing was found when the lookup fails", async () => {
-    vi.spyOn(dns, "resolveTxt").mockRejectedValue(Object.assign(new Error("queryTxt ENOTFOUND"), { code: "ENOTFOUND" }));
+    vi.spyOn(freshDns, "resolveTxt").mockRejectedValue(Object.assign(new Error("queryTxt ENOTFOUND"), { code: "ENOTFOUND" }));
     await expect(svc.describe("x.test")).resolves.toMatchObject({ published: null, reportsHere: false, error: "ENOTFOUND" });
-    vi.spyOn(dns, "resolveTxt").mockRejectedValue(new Error("boom"));
+    vi.spyOn(freshDns, "resolveTxt").mockRejectedValue(new Error("boom"));
     await expect(svc.describe("x.test")).resolves.toMatchObject({ error: "boom" });
   });
 
   it("finds no record among TXT entries that are not DMARC", async () => {
-    vi.spyOn(dns, "resolveTxt").mockResolvedValue([["v=spf1 -all"]]);
+    vi.spyOn(freshDns, "resolveTxt").mockResolvedValue([["v=spf1 -all"]]);
     await expect(svc.describe("x.test")).resolves.toMatchObject({ published: null, error: null });
   });
 });

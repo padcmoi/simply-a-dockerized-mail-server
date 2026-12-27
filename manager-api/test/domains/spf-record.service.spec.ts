@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { promises as dns } from "dns";
+import { freshDns } from "../../src/core/dns/fresh-dns";
 import {
   SpfRecordService,
   ipv4InRange,
@@ -60,12 +60,12 @@ describe("SpfRecordService", () => {
     vi.restoreAllMocks();
     vi.stubEnv("MAIL_HOSTNAME", "Mail.Example.org");
     svc = new SpfRecordService();
-    vi.spyOn(dns, "resolve4").mockImplementation(async (host: string) => {
+    vi.spyOn(freshDns, "resolve4").mockImplementation(async (host: string) => {
       if (host === "mail.example.org" || host === "mx1.example.org") return ["203.0.113.10"];
       if (host === "example.org") return ["198.51.100.7"];
       throw Object.assign(new Error("nx"), { code: "ENOTFOUND" });
     });
-    vi.spyOn(dns, "resolveMx").mockImplementation(async (domain: string) => {
+    vi.spyOn(freshDns, "resolveMx").mockImplementation(async (domain: string) => {
       if (domain === "example.org") return [{ exchange: "mx1.example.org", priority: 10 }];
       throw Object.assign(new Error("nx"), { code: "ENODATA" });
     });
@@ -73,7 +73,7 @@ describe("SpfRecordService", () => {
   afterEach(() => vi.unstubAllEnvs());
 
   const published = (...records: string[]) =>
-    vi.spyOn(dns, "resolveTxt").mockResolvedValue(records.map((record) => [record.slice(0, 5), record.slice(5)]));
+    vi.spyOn(freshDns, "resolveTxt").mockResolvedValue(records.map((record) => [record.slice(0, 5), record.slice(5)]));
 
   it("describes a domain whose record covers the server through mx", async () => {
     published("google-site-verification=abc", "v=spf1 mx -all");
@@ -116,7 +116,7 @@ describe("SpfRecordService", () => {
   });
 
   it("proposes a whole record when nothing is published, and says why", async () => {
-    vi.spyOn(dns, "resolveTxt").mockRejectedValue(Object.assign(new Error("nx"), { code: "ENODATA" }));
+    vi.spyOn(freshDns, "resolveTxt").mockRejectedValue(Object.assign(new Error("nx"), { code: "ENODATA" }));
     await expect(svc.describe("example.org")).resolves.toMatchObject({
       txtRecord: "v=spf1 mx ip4:203.0.113.10 -all",
       published: null,
@@ -127,7 +127,7 @@ describe("SpfRecordService", () => {
 
   it("keeps the message of a lookup failure without a code, and covers nothing without a mail host", async () => {
     vi.stubEnv("MAIL_HOSTNAME", "");
-    vi.spyOn(dns, "resolveTxt").mockRejectedValue(new Error("timeout"));
+    vi.spyOn(freshDns, "resolveTxt").mockRejectedValue(new Error("timeout"));
     await expect(svc.describe("example.org")).resolves.toMatchObject({ mailHost: "", ips: [], error: "timeout", covered: false });
     published("v=spf1 mx -all");
     await expect(svc.describe("example.org")).resolves.toMatchObject({ covered: false, txtRecord: "v=spf1 mx -all" });
@@ -175,12 +175,12 @@ describe("the SPF record in relay mode", () => {
       vi.restoreAllMocks();
       vi.stubEnv("MAIL_HOSTNAME", "mail.example.org");
       svc = new SpfRecordService();
-      vi.spyOn(dns, "resolve4").mockResolvedValue(["203.0.113.10"]);
-      vi.spyOn(dns, "resolveMx").mockResolvedValue([]);
+      vi.spyOn(freshDns, "resolve4").mockResolvedValue(["203.0.113.10"]);
+      vi.spyOn(freshDns, "resolveMx").mockResolvedValue([]);
     });
     afterEach(() => vi.unstubAllEnvs());
 
-    const published = (record: string) => vi.spyOn(dns, "resolveTxt").mockResolvedValue([[record]]);
+    const published = (record: string) => vi.spyOn(freshDns, "resolveTxt").mockResolvedValue([[record]]);
 
     it("is covered once every relay is granted, the server's own address no longer deciding", async () => {
       published("v=spf1 include:spf.relay.test include:spf.backup.test -all");
@@ -205,7 +205,7 @@ describe("the SPF record in relay mode", () => {
     });
 
     it("grants nothing without a published record", async () => {
-      vi.spyOn(dns, "resolveTxt").mockRejectedValue(Object.assign(new Error("nx"), { code: "ENODATA" }));
+      vi.spyOn(freshDns, "resolveTxt").mockRejectedValue(Object.assign(new Error("nx"), { code: "ENODATA" }));
       await expect(svc.describe("example.org", outbound)).resolves.toMatchObject({
         covered: false,
         published: null,
@@ -227,8 +227,8 @@ describe("the SPF record in relay mode", () => {
       vi.restoreAllMocks();
       vi.stubEnv("MAIL_HOSTNAME", "Mail.Example.org");
       svc = new SpfRecordService();
-      vi.spyOn(dns, "resolve4").mockResolvedValue(["203.0.113.10"]);
-      vi.spyOn(dns, "resolveTxt").mockImplementation(async (name: string) => {
+      vi.spyOn(freshDns, "resolve4").mockResolvedValue(["203.0.113.10"]);
+      vi.spyOn(freshDns, "resolveTxt").mockImplementation(async (name: string) => {
         const found = records[name];
         if (!found || found instanceof Error) throw found ?? new Error("nx");
         return found.map((record) => [record]);
@@ -289,7 +289,7 @@ describe("the SPF record in relay mode", () => {
       vi.stubEnv("MAIL_HOSTNAME", "");
       const plan = await svc.relayPlan(["d.test"], ["include:spf.relay.test"]);
       expect(plan.ips).toEqual([]);
-      expect(dns.resolve4).not.toHaveBeenCalled();
+      expect(freshDns.resolve4).not.toHaveBeenCalled();
       expect(plan.domains[0]?.recommended).toBe("v=spf1 mx include:spf.relay.test -all");
     });
   });

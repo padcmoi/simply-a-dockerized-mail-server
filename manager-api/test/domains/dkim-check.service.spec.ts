@@ -6,9 +6,9 @@ import { type Loose, repoMock } from "../helpers/mocks";
 
 // resolveTxt is the only external touch-point; mock the whole module so no DNS
 // query ever leaves the process. vi.mock is hoisted above the imports.
-vi.mock("node:dns/promises", () => ({ resolveTxt: vi.fn() }));
-import { resolveTxt } from "node:dns/promises";
-const resolveTxtMock = vi.mocked(resolveTxt);
+vi.mock("../../src/core/dns/fresh-dns", () => ({ freshDns: { resolveTxt: vi.fn() } }));
+import { freshDns } from "../../src/core/dns/fresh-dns";
+const resolveTxtMock = vi.mocked(freshDns.resolveTxt);
 
 const KEY = {
   domain: "example.com",

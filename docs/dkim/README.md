@@ -94,6 +94,13 @@ primary domain so the admin can copy-paste during the initial setup.
 The value is wrapped in double quotes (fix `bd23ac3`) so registrars
 that strip surrounding quotes do not break the record.
 
+The manager's checks of a domain's DKIM, SPF and DMARC records ask the
+zone's own nameservers, not the stack's unbound: a record just added or
+changed shows at the next **Recheck DNS**, where unbound would keep a
+"no such record" answer for the zone's negative TTL (30 minutes on
+Cloudflare). When the zone's nameservers cannot be reached, the check
+falls back to unbound. Postfix, rspamd and OpenDMARC keep using unbound.
+
 ## Key rotation playbook
 
 1. `POST /api/domains/:id/dkim/rotate` -- a new selector appears,

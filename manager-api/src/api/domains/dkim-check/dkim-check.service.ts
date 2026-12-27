@@ -1,7 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { resolveTxt } from "node:dns/promises";
 import { Repository } from "typeorm";
+import { freshDns } from "../../../core/dns/fresh-dns";
 import { DkimKeyEntity } from "../../../core/entities/dkim-key.entity";
 
 export type StaleSelectorHint = {
@@ -67,7 +67,7 @@ export class DkimCheckService {
       // the nameserver (long DKIM keys almost always are); each inner array
       // is one record's chunks, which must be concatenated back together
       // before the `p=` value inside it means anything.
-      const records = (await resolveTxt(queriedName)).map((chunks) => chunks.join(""));
+      const records = (await freshDns.resolveTxt(queriedName)).map((chunks) => chunks.join(""));
       const foundValue = records.find((r) => r.includes("p=")) ?? records[0] ?? null;
       const match = foundValue !== null && this.extractPublicKey(foundValue) === this.extractPublicKey(expected.value);
 
@@ -104,7 +104,7 @@ export class DkimCheckService {
     const queriedName = `${prevSelector}._domainkey.${domain}`;
 
     try {
-      const records = (await resolveTxt(queriedName)).map((chunks) => chunks.join(""));
+      const records = (await freshDns.resolveTxt(queriedName)).map((chunks) => chunks.join(""));
       const txtRecord = records.find((r) => r.includes("p=")) ?? records[0] ?? null;
       return txtRecord ? { selector: prevSelector, queriedName, txtRecord } : null;
     } catch {

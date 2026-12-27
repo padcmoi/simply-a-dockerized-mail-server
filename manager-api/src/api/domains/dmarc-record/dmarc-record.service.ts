@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
-import { promises as dns } from "dns";
 import { dmarcReportsAddress } from "../../../core/common/reserved-mailboxes";
+import { freshDns } from "../../../core/dns/fresh-dns";
 
 const DEFAULT_TAGS: [string, string][] = [
   ["v", "DMARC1"],
@@ -59,7 +59,7 @@ export function recommendedDmarcRecord(domain: string, published: string | null)
 export class DmarcRecordService {
   async published(domain: string): Promise<{ record: string | null; error: string | null }> {
     try {
-      const records = (await dns.resolveTxt(`_dmarc.${domain}`)).map((chunks) => chunks.join("").trim());
+      const records = (await freshDns.resolveTxt(`_dmarc.${domain}`)).map((chunks) => chunks.join("").trim());
       return { record: records.find((record) => /^v=dmarc1\b/i.test(record)) ?? null, error: null };
     } catch (e) {
       return { record: null, error: (e as NodeJS.ErrnoException).code ?? (e as Error).message };
