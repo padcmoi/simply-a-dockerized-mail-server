@@ -54,7 +54,14 @@ cat - >"$MESSAGE_FILE"
 
 # Extract the first From: header, then the bare address inside any "...<x@y>"
 # brackets (or take the line as-is when no brackets are present).
-FROM_LINE="$(awk 'BEGIN{IGNORECASE=1} /^from:/ {sub(/^[Ff]rom:[ \t]*/, ""); print; exit}' "$MESSAGE_FILE")"
+# A long From: is folded, its address often alone on the next line: the header
+# is read with its continuation lines, and only inside the header block.
+FROM_LINE="$(awk 'BEGIN{IGNORECASE=1}
+	{ sub(/\r$/, "") }
+	found && /^[ \t]/ { sub(/^[ \t]+/, " "); line = line $0; next }
+	found || /^$/ { exit }
+	/^from:/ { sub(/^[Ff][Rr][Oo][Mm]:[ \t]*/, ""); line = $0; found = 1 }
+	END { print line }' "$MESSAGE_FILE")"
 case "$FROM_LINE" in
 *"<"*">"*) FROM_ADDR="$(printf '%s' "$FROM_LINE" | sed -n 's/.*<\([^>]*\)>.*/\1/p')" ;;
 *) FROM_ADDR="$(printf '%s' "$FROM_LINE" | tr -d ' \t\r\n')" ;;

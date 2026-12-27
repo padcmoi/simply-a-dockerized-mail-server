@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - fix(ui): the journal reads the lines of the auto-routing sweep, autoroute.synced, as a sentence instead of the raw action name [17333be](https://github.com/padcmoi/simply-a-dockerized-mail-server/commit/17333bee50d4bc29582e90fa3b837df597c8210b) (26-12-2026)
 - fix(api): a protected mailbox takes the choice of its auto-routing folders again, from My space and from the recipient's edit page, instead of a refusal with protection.locked: auto-routing is a mail client setting, not the mailbox itself [8706eff](https://github.com/padcmoi/simply-a-dockerized-mail-server/commit/8706eff7be839f7d36c6ffe85ee2df5f61edb69b) (26-12-2026)
 - fix(api): the DKIM, SPF and DMARC checks of a domain ask the zone's own nameservers, so a record just added or changed shows at the next check instead of up to 30 minutes later behind the cache of the stack's resolver, which they fall back to when the zone cannot be reached (27-12-2026)
+- fix(autorouter): a From header folded over several lines, as a long encoded sender name makes it, is read whole, so moving a mail from such a sender, TikTok for one, writes its AUTOROUTER rule and sends the notice instead of stopping on malformed From, moving it back to the Inbox undoes the rule, and the spam learning keys it on its real address (27-12-2026)
 
 ## [2.1.2] - 2026-12-27
 
