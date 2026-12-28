@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- fix(ui): the former address of the DMARC report settings, /admin/dmarc/settings, leads to the Settings tab of System > Configuration > DMARC reports instead of a 404, for a bookmark or a tab loaded before the move (28-12-2026)
 - fix(ui): the DMARC reports page of System > Configuration opens on the overview, its first tab, with Settings last, at /admin/config/dmarc/settings (28-12-2026)
 - fix(api): a protected mailbox takes a new password again, from My space and from the recipient's edit page, instead of a refusal with protection.locked: protection guards the critical actions, and a password sent along with any other change stays refused (28-12-2026)
 
