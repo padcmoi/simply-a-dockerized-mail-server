@@ -12,6 +12,8 @@ export default {
   cadenceCardHint: "Délais d'envoi et anti-spam",
   postfixCardLabel: "Postfix",
   postfixCardHint: "Expéditeur et texte des avis de non-remise, file d'attente",
+  dmarcCardLabel: "Rapports DMARC",
+  dmarcCardHint: "Envoi, heure, conservation et boîtes de réception des rapports",
   generalCardLabel: "Général",
   generalCardHint: "Adresse publique de l'interface",
   loginRiskCardLabel: "Connexion inhabituelle",

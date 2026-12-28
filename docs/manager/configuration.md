@@ -241,6 +241,32 @@ is relayed without a new version), `smtp_sasl_password_maps` and
 and reports the version it applied: that is the **Applied by Postfix** banner. A
 refused version leaves the previous one in place.
 
+## DMARC reports: the settings, beside the reports
+
+[`/admin/config/dmarc`](../../manager-ui/app/pages/admin/config/dmarc/[[tab]].vue),
+routed tabs drawn by
+[`DmarcConfigFrame`](../../manager-ui/app/components/dmarc/DmarcConfigFrame.vue):
+
+| Tab              | Route                                | What it holds                                                                                       |
+| ---------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| Settings         | `/admin/config/dmarc` (default)      | sending the aggregate reports, its hour, the retention, the report inboxes, the copy of the mail read |
+| Overview         | `/admin/config/dmarc/overview`       | the figures, and the hosted domains as other providers see them                                     |
+| Received reports | `/admin/config/dmarc/received`       | the reports other providers sent, a row opening `/admin/config/dmarc/received/:id`                  |
+| Sent reports     | `/admin/config/dmarc/sent`           | the reports this server sent                                                                        |
+| Report inboxes   | `/admin/config/dmarc/inbox`          | the mails read from the report inboxes                                                              |
+
+The four report tabs are the screens of **Mail > DMARC reports**, drawn by the
+same components (`DmarcOverviewPanel`, `DmarcReceivedPanel`, `DmarcSentPanel`,
+`DmarcInboxPanel`), so a setting is read beside its effect without leaving the
+configuration. A link inside them stays under the page it was opened from
+(`useDmarcBase`). Mail > DMARC reports keeps those four screens and no longer
+holds the settings.
+
+Unlike the rest of this area, the API routes behind the Settings tab,
+`/dmarc/settings` and `/dmarc/mailboxes`, stay behind the ACL
+(`dmarc:manage-dmarc-settings`), which root passes: the page is root only, and
+an API token holding the right still sets them.
+
 ## Email cadence
 
 [`/config/mail-cadence`](../../manager-ui/app/pages/config/mail-cadence.vue),

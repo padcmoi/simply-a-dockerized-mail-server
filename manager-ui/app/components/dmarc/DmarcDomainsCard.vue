@@ -3,6 +3,7 @@ const { domains } = defineProps<{ domains: DmarcDomainSummary[] }>();
 
 const { t } = useI18n();
 const { count } = useDmarcFormat();
+const base = useDmarcBase();
 
 const columns = computed<DataTableColumn<DmarcDomainSummary>[]>(() => [
   { key: "domain", label: t("dmarc.overview.col.domain"), value: (row) => row.domain, primary: true },
@@ -30,7 +31,7 @@ const columns = computed<DataTableColumn<DmarcDomainSummary>[]>(() => [
     >
       <template #domain="{ row }">
         <NuxtLink
-          :to="{ path: '/admin/dmarc/received', query: { domain: row.domain } }"
+          :to="{ path: `${base}/received`, query: { domain: row.domain } }"
           class="font-medium text-primary hover:underline"
         >
           {{ row.domain }}

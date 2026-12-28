@@ -1,28 +1,22 @@
 <script setup lang="ts">
-export type DmarcSection = "overview" | "received" | "sent" | "inbox" | "settings";
+export type DmarcSection = "overview" | "received" | "sent" | "inbox";
 
 const { active } = defineProps<{ active: DmarcSection }>();
 
 const { t } = useI18n();
-const { canManage } = useDmarcAccess();
 
-const TARGETS: Record<DmarcSection, { to: string; icon: string }> = {
-  overview: { to: "/admin/dmarc", icon: "i-lucide-layout-dashboard" },
-  received: { to: "/admin/dmarc/received", icon: "i-lucide-inbox" },
-  sent: { to: "/admin/dmarc/sent", icon: "i-lucide-send" },
-  inbox: { to: "/admin/dmarc/inbox", icon: "i-lucide-mailbox" },
-  settings: { to: "/admin/dmarc/settings", icon: "i-lucide-sliders-horizontal" },
-};
+const SECTIONS = [
+  { section: "overview", to: "/admin/dmarc", icon: "i-lucide-layout-dashboard" },
+  { section: "received", to: "/admin/dmarc/received", icon: "i-lucide-inbox" },
+  { section: "sent", to: "/admin/dmarc/sent", icon: "i-lucide-send" },
+  { section: "inbox", to: "/admin/dmarc/inbox", icon: "i-lucide-mailbox" },
+] satisfies { section: DmarcSection; to: string; icon: string }[];
 
-const items = computed(() =>
-  (Object.keys(TARGETS) as DmarcSection[])
-    .filter((section) => section !== "settings" || canManage.value)
-    .map((section) => ({ section, label: t(`dmarc.sections.${section}`), ...TARGETS[section] }))
-);
+const items = computed(() => SECTIONS.map((item) => ({ ...item, label: t(`dmarc.sections.${item.section}`) })));
 </script>
 
 <template>
-  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
     <UCard
       v-for="item in items"
       :key="item.section"

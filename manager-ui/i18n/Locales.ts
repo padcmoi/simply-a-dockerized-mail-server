@@ -267,6 +267,8 @@ export interface Locales {
     cadenceCardHint: string;
     postfixCardLabel: string;
     postfixCardHint: string;
+    dmarcCardLabel: string;
+    dmarcCardHint: string;
     generalCardLabel: string;
     generalCardHint: string;
     loginRiskCardLabel: string;
