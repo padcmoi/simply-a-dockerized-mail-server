@@ -102,7 +102,7 @@ function onProvider(relay: RelayForm, value: string) {
             color="neutral"
             variant="link"
             trailing-icon="i-lucide-arrow-right"
-            to="/admin/config/dmarc"
+            to="/admin/config/dmarc/settings"
             class="px-0"
           >
             {{ t("config.postfix.outbound.dmarcReports.settings") }}

@@ -249,13 +249,13 @@ routed tabs drawn by
 
 | Tab              | Route                                | What it holds                                                                                       |
 | ---------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| Settings         | `/admin/config/dmarc` (default)      | sending the aggregate reports, its hour, the retention, the report inboxes, the copy of the mail read |
-| Overview         | `/admin/config/dmarc/overview`       | the figures, and the hosted domains as other providers see them                                     |
+| Overview         | `/admin/config/dmarc` (default)      | the figures, and the hosted domains as other providers see them                                     |
 | Received reports | `/admin/config/dmarc/received`       | the reports other providers sent, a row opening `/admin/config/dmarc/received/:id`                  |
 | Sent reports     | `/admin/config/dmarc/sent`           | the reports this server sent                                                                        |
 | Report inboxes   | `/admin/config/dmarc/inbox`          | the mails read from the report inboxes                                                              |
+| Settings         | `/admin/config/dmarc/settings`       | sending the aggregate reports, its hour, the retention, the report inboxes, the copy of the mail read |
 
-The four report tabs are the screens of **Mail > DMARC reports**, drawn by the
+The four report tabs, ahead of Settings, are the screens of **Mail > DMARC reports**, drawn by the
 same components (`DmarcOverviewPanel`, `DmarcReceivedPanel`, `DmarcSentPanel`,
 `DmarcInboxPanel`), so a setting is read beside its effect without leaving the
 configuration. A link inside them stays under the page it was opened from

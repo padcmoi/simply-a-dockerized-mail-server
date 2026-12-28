@@ -5,7 +5,7 @@ definePageMeta({
   validate: (route) => {
     const raw = route.params.tab;
     const tab = Array.isArray(raw) ? raw[0] : raw;
-    return !tab || tab === "overview" || tab === "received" || tab === "sent" || tab === "inbox";
+    return !tab || tab === "received" || tab === "sent" || tab === "inbox" || tab === "settings";
   },
 });
 
@@ -16,7 +16,7 @@ const { set: setBreadcrumb } = useBreadcrumb();
 const tab = computed(() => {
   const raw = route.params.tab;
   const value = Array.isArray(raw) ? raw[0] : raw;
-  return value === "overview" || value === "received" || value === "sent" || value === "inbox" ? value : "settings";
+  return value === "received" || value === "sent" || value === "inbox" || value === "settings" ? value : "overview";
 });
 
 watch(
@@ -24,7 +24,7 @@ watch(
   (value) => {
     setBreadcrumb([
       { label: t("nav.config"), to: "/admin/config" },
-      ...(value === "settings"
+      ...(value === "overview"
         ? [{ label: t("dmarc.title") }]
         : [{ label: t("dmarc.title"), to: "/admin/config/dmarc" }, { label: t(`dmarc.sections.${value}`) }]),
     ]);
@@ -35,10 +35,10 @@ watch(
 
 <template>
   <DmarcConfigFrame :active="tab">
-    <DmarcOverviewPanel v-if="tab === 'overview'" />
-    <DmarcReceivedPanel v-else-if="tab === 'received'" />
+    <DmarcReceivedPanel v-if="tab === 'received'" />
     <DmarcSentPanel v-else-if="tab === 'sent'" />
     <DmarcInboxPanel v-else-if="tab === 'inbox'" />
-    <DmarcSettingsPanel v-else />
+    <DmarcSettingsPanel v-else-if="tab === 'settings'" />
+    <DmarcOverviewPanel v-else />
   </DmarcConfigFrame>
 </template>
