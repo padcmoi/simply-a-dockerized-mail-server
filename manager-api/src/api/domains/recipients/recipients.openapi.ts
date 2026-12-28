@@ -263,7 +263,8 @@ export const UpdateRecipientDocs = () =>
     ApiResponse({
       status: 403,
       description:
-        "Missing permission recipients:access or recipients:edit-recipient for this domain, or target is postmaster@<domain> (which cannot be modified)",
+        "Missing permission recipients:access or recipients:edit-recipient for this domain, target is postmaster@<domain> (which cannot be modified), " +
+        "or the recipient is protected (`protection.locked`) and the body changes more than its password",
       schema: { example: { statusCode: 403, message: "postmaster@ is managed automatically and cannot be modified" } },
     }),
     ApiResponse({

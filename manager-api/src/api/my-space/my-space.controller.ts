@@ -75,7 +75,8 @@ export class MySpaceController {
     @Param("id", ParseIntPipe) id: number,
     @Body(new ZodValidationPipe(updateMyRecipientSchema)) body: UpdateMyRecipientDto
   ) {
-    await this.protection.assertUnprotected("recipient", id);
+    // A password change is not one of the critical actions protection guards against.
+    if (Object.keys(body).some((key) => key !== "password")) await this.protection.assertUnprotected("recipient", id);
     return this.svc.updateRecipient(req.user.id, id, body);
   }
 

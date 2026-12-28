@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased] - 2026-12-28
 
+### Fixed
+
+- fix(api): a protected mailbox takes a new password again, from My space and from the recipient's edit page, instead of a refusal with protection.locked: protection guards the critical actions, and a password sent along with any other change stays refused (28-12-2026)
+
 ## [2.2.2] - 2026-12-31
 
 ### Fixed
