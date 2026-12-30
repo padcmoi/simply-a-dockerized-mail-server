@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - refactor(ui): the DMARC report settings move to System > Configuration, into a DMARC reports page of routed tabs, Settings first, then the overview, the received and sent reports and the report inboxes of Mail > DMARC reports, so a setting is read beside its effect; Mail > DMARC reports keeps its four report screens and no longer holds the settings (28-12-2026)
+- chore(ci): the test suite of release/2.3.0 runs again on a new commit, its runs of the 2.2.1 rebase stayed queued on GitHub and were cancelled (30-12-2026)
 
 ### Fixed
 
