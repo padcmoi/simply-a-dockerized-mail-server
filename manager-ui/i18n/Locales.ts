@@ -2443,6 +2443,17 @@ export interface Locales {
     farByNetwork: string;
     farByExpired: string;
     farJoin: string;
+    unlimited: string;
+    caps: string;
+    target: string;
+    formerOwner: string;
+    invitee: string;
+    note: string;
+    section: Record<string, string>;
+    scope: Record<string, string>;
+    state: Record<string, string>;
+    outbound: Record<string, string>;
+    sending: Record<string, string>;
     method: Record<string, string>;
     action: Record<string, string>;
     event: Record<string, string>;

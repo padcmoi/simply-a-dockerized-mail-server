@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - fix(api): the activity journal records every action an account takes, with who did it and on what, where a domain created, updated, deleted or given to a new owner, a DKIM key rotated or deleted, a delegation granted, invited, linked, changed or revoked with its caps, a mailbox or alias given to or taken from an owner, a group with its members and permissions, an invitation, a reject-sender rule, the Rspamd actions, each configuration page saved and the sessions of an account revoked or purged wrote no line (30-12-2026)
+- fix(ui): the activity journal writes a sentence for each action it now records, giving the quota of a domain or mailbox, the caps of a delegation, the destination of an alias, the relay or local mode of Postfix and the DMARC sending switch, and the backup lines get the time, retention and source they left blank (30-12-2026)
 
 ## [2.2.0] - 2026-12-28
 

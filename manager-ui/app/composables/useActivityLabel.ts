@@ -1,3 +1,5 @@
+import { formatBytes } from "~/utils/bytes";
+
 // The sentence and the icon of one journal line. The sentence comes from
 // `activity.event.<action>` with the object's label interpolated, so "replied
 // to ticket {label}" reads as a sentence; an action the interface has not
@@ -15,6 +17,12 @@ const ICONS: [prefix: string, icon: string][] = [
   ["auth.email", "i-lucide-mail"],
   ["profile", "i-lucide-user-cog"],
   ["accounts", "i-lucide-users"],
+  ["domains", "i-lucide-globe"],
+  ["dkim", "i-lucide-file-key"],
+  ["groups", "i-lucide-users-round"],
+  ["config", "i-lucide-sliders-horizontal"],
+  ["rspamd", "i-lucide-gauge"],
+  ["reject-senders", "i-lucide-ban"],
   ["recipients", "i-lucide-mailbox"],
   ["aliases", "i-lucide-share-2"],
   ["tickets", "i-lucide-life-buoy"],
@@ -33,8 +41,39 @@ function keyOf(action: string) {
   return action.replace(/\./g, "_");
 }
 
+const MB = 1024 * 1024;
+
+function textOf(value: unknown) {
+  return typeof value === "string" ? value : "";
+}
+
 export function useActivityLabel() {
   const { t, te } = useI18n();
+
+  // A size the line carries, in bytes, between brackets; nothing on a line
+  // written before the journal kept it.
+  function sizeOf(bytes: unknown) {
+    return typeof bytes === "number" ? ` (${formatBytes(bytes)})` : "";
+  }
+
+  // What a delegation lets its holder create, null being no limit.
+  function capsOf(details: Record<string, unknown>) {
+    if (typeof details.quotaMb !== "number") return "";
+    const count = (value: unknown) => (typeof value === "number" ? String(value) : t("activity.unlimited"));
+    const caps = t("activity.caps", {
+      recipients: count(details.maxRecipients),
+      aliases: count(details.maxAliases),
+      quota: formatBytes(details.quotaMb * MB),
+    });
+    return ` (${caps})`;
+  }
+
+  // A choice the line carries, in the reader's language, or nothing when the
+  // line predates it.
+  function choiceOf(group: string, value: unknown) {
+    const key = `activity.${group}.${String(value)}`;
+    return value !== undefined && value !== null && te(key) ? t(key) : "";
+  }
 
   // What made a sign-in suspicious, in the reader's language: the distance,
   // the operator, or both. A line written before the operator existed carries
@@ -82,6 +121,28 @@ export function useActivityLabel() {
         typeof details.method === "string" && te(`activity.method.${details.method}`)
           ? t(`activity.method.${details.method}`)
           : "",
+      quota: sizeOf(details.quota),
+      caps: capsOf(details),
+      count: typeof details.count === "number" ? details.count : "",
+      selector: textOf(details.selector),
+      provider: textOf(details.provider),
+      time: textOf(details.time),
+      keepDays: typeof details.keepDays === "number" ? details.keepDays : "",
+      from: textOf(details.from),
+      network: typeof details.asn === "number" ? `AS${details.asn} (${textOf(details.countryCode)})` : "",
+      target: typeof details.destination === "string" ? t("activity.target", { destination: details.destination }) : "",
+      formerOwner: typeof details.email === "string" ? t("activity.formerOwner", { email: details.email }) : "",
+      invitee:
+        typeof details.email === "string"
+          ? t("activity.invitee", { who: details.email })
+          : typeof details.note === "string"
+            ? t("activity.invitee", { who: t("activity.note", { note: details.note }) })
+            : "",
+      section: choiceOf("section", details.section),
+      scope: choiceOf("scope", details.scope),
+      state: choiceOf("state", details.enabled),
+      outbound: choiceOf("outbound", details.outboundMode),
+      sending: choiceOf("sending", details.sendingEnabled),
     });
   }
 
