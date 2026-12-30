@@ -5,12 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] - 2026-12-30
+## [2.2.1] - 2026-12-30
 
 ### Fixed
 
-- fix(api): the activity journal records every action an account takes, with who did it and on what, where a domain created, updated, deleted or given to a new owner, a DKIM key rotated or deleted, a delegation granted, invited, linked, changed or revoked with its caps, a mailbox or alias given to or taken from an owner, a group with its members and permissions, an invitation, a reject-sender rule, the Rspamd actions, each configuration page saved and the sessions of an account revoked or purged wrote no line (30-12-2026)
-- fix(ui): the activity journal writes a sentence for each action it now records, giving the quota of a domain or mailbox, the caps of a delegation, the destination of an alias, the relay or local mode of Postfix and the DMARC sending switch, and the backup lines get the time, retention and source they left blank (30-12-2026)
+- The activity journal records every action an account takes, with who did it and on what, where a domain created, updated, deleted or given to a new owner, a DKIM key rotated or deleted, a delegation granted, invited, linked, changed or revoked with its caps, a mailbox or alias given to or taken from an owner, a group with its members and permissions, an invitation, a reject-sender rule, the Rspamd actions, each configuration page saved and the sessions of an account revoked or purged wrote no line _(api)_ [a03172c](https://github.com/padcmoi/simply-a-dockerized-mail-server/commit/a03172cb1b533cd0428680764cc6c4bbc5f01fd9) (30-12-2026)
+- The activity journal writes a sentence for each action it now records, giving the quota of a domain or mailbox, the caps of a delegation, the destination of an alias, the relay or local mode of Postfix and the DMARC sending switch, and the backup lines get the time, retention and source they left blank _(ui)_ [595d224](https://github.com/padcmoi/simply-a-dockerized-mail-server/commit/595d2248de3d9326bcc082da5e199e16470293a0) (30-12-2026)
 
 ## [2.2.0] - 2026-12-28
 
