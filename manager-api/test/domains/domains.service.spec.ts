@@ -6,6 +6,7 @@ import { Account } from "../../src/core/entities/account.entity";
 import { VirtualDomain } from "../../src/core/entities/virtual-domain.entity";
 import { VirtualQuotaDomain } from "../../src/core/entities/virtual-quota-domain.entity";
 import { VirtualUser } from "../../src/core/entities/virtual-user.entity";
+import type { ActivityLogService } from "../../src/core/activity/activity-log.service";
 import type { AuditLogService } from "../../src/core/audit/audit-log.service";
 import type { DkimService } from "../../src/core/dkim/dkim.service";
 import type { MailStorageService } from "../../src/core/mail-storage/mail-storage.service";
@@ -31,7 +32,7 @@ const statfsMock = vi.mocked(statfs);
 const STATFS = { type: 0, bsize: 4096, blocks: 1000, bfree: 0, bavail: 500, files: 0, ffree: 0 };
 
 // One typed double per constructor arg, in order:
-// repo, users, accounts, quotaDomains, dkim, auditLog, storage. The repositories
+// repo, users, accounts, quotaDomains, dkim, auditLog, storage, activity. The repositories
 // and providers slot straight into the constructor with no cast, so a wrong
 // repo type or an invalid DTO now fails `tsc`.
 function makeMocks() {
@@ -60,6 +61,7 @@ function makeMocks() {
     dkim: providerMock<DkimService>({ create: vi.fn(), removeAll: vi.fn().mockResolvedValue(undefined) }),
     auditLog: providerMock<AuditLogService>({ record: vi.fn().mockResolvedValue(undefined) }),
     storage: providerMock<MailStorageService>({ removeDomain: vi.fn().mockResolvedValue(undefined) }),
+    activity: providerMock<ActivityLogService>({ record: vi.fn().mockResolvedValue(undefined) }),
   };
 }
 
@@ -73,7 +75,7 @@ describe("DomainsService", () => {
 
   beforeEach(() => {
     m = makeMocks();
-    svc = new DomainsService(m.repo, m.users, m.accounts, m.quotaDomains, m.dkim, m.auditLog, m.storage);
+    svc = new DomainsService(m.repo, m.users, m.accounts, m.quotaDomains, m.dkim, m.auditLog, m.storage, m.activity);
   });
 
   describe("list (legacy, unpaginated)", () => {
@@ -215,6 +217,7 @@ describe("DomainsService", () => {
       m.repo.findOne.mockResolvedValueOnce({ id: 1, domain: "dup.com" });
       await expect(svc.create({ domain: "dup.com", quota: 10485760 }, "owner-1")).rejects.toBeInstanceOf(ConflictException);
       expect(m.txSave).not.toHaveBeenCalled();
+      expect(m.activity.record).not.toHaveBeenCalled();
     });
 
     it("stores an explicit start date, 1970-01-01 for an unlimited start, and refuses a reversed window", async () => {
@@ -243,11 +246,13 @@ describe("DomainsService", () => {
       expect(m.txSave).not.toHaveBeenCalled();
     });
 
-    it("saves the domain and its postmaster in one transaction and returns the generated dkim key", async () => {
+    it("saves the domain and its postmaster in one transaction, journals the creation and returns the generated dkim key", async () => {
       m.repo.findOne.mockResolvedValueOnce(null); // no conflict
       vi.spyOn(svc, "disk").mockResolvedValueOnce({ totalBytes: 0, freeBytes: 0, reservedBytes: 0, assignableBytes: 99_999_999 });
       m.txFindOne.mockResolvedValueOnce(null); // no existing postmaster
       m.dkim.create.mockResolvedValueOnce({ selector: "s", domain: "new.com" });
+
+      m.txSave.mockImplementationOnce(async (_target: unknown, entity: object) => ({ ...entity, id: 9 }));
 
       const res = await svc.create({ domain: "new.com", quota: 10485760, active: true }, "owner-1");
 
@@ -260,6 +265,11 @@ describe("DomainsService", () => {
         expect.objectContaining({ email: "postmaster@new.com", active: 0, domain: "new.com", maildir: "new.com/postmaster/" })
       );
       expect(res.dkim).toEqual({ selector: "s", domain: "new.com" });
+      expect(m.activity.record).toHaveBeenCalledWith({
+        action: "domains.created",
+        entity: { type: "domain", id: 9, label: "new.com" },
+        details: { quota: 10485760 },
+      });
     });
 
     it("forces an existing active postmaster back inactive and tolerates a dkim failure (null key)", async () => {
@@ -341,13 +351,19 @@ describe("DomainsService", () => {
       vi.spyOn(svc, "disk").mockResolvedValueOnce({ totalBytes: 0, freeBytes: 0, reservedBytes: 0, assignableBytes: 10_000 });
       await expect(svc.update(5, { quota: 999_999 })).rejects.toBeInstanceOf(BadRequestException);
       expect(m.repo.save).not.toHaveBeenCalled();
+      expect(m.activity.record).not.toHaveBeenCalled();
     });
 
-    it("applies a resize within headroom and persists the quota as a string", async () => {
+    it("applies a resize within headroom, persists the quota as a string and journals the changed field", async () => {
       m.repo.findOne.mockResolvedValueOnce({ id: 5, domain: "d.com", quota: "1000", ownerId: null });
       vi.spyOn(svc, "disk").mockResolvedValueOnce({ totalBytes: 0, freeBytes: 0, reservedBytes: 0, assignableBytes: 10_000 });
       await svc.update(5, { quota: 5000 });
       expect(m.repo.save).toHaveBeenCalledWith(expect.objectContaining({ id: 5, quota: "5000" }));
+      expect(m.activity.record).toHaveBeenCalledWith({
+        action: "domains.updated",
+        entity: { type: "domain", id: 5, label: "d.com" },
+        details: { fields: ["quota"] },
+      });
     });
 
     it("updates active + userEndDate without consulting disk when quota is absent", async () => {
@@ -380,13 +396,17 @@ describe("DomainsService", () => {
   });
 
   describe("remove", () => {
-    it("removes dkim keys, the row, then the on-disk maildir tree and returns ok", async () => {
+    it("removes dkim keys, the row, then the on-disk maildir tree, journals it and returns ok", async () => {
       m.repo.findOne.mockResolvedValueOnce({ id: 5, domain: "d.com", ownerId: null });
       const res = await svc.remove(5);
       expect(m.dkim.removeAll).toHaveBeenCalledWith("d.com");
       expect(m.repo.remove).toHaveBeenCalledWith(expect.objectContaining({ id: 5, domain: "d.com" }));
       expect(m.storage.removeDomain).toHaveBeenCalledWith("d.com");
       expect(res).toEqual({ ok: true });
+      expect(m.activity.record).toHaveBeenCalledWith({
+        action: "domains.deleted",
+        entity: { type: "domain", id: 5, label: "d.com" },
+      });
     });
 
     it("still deletes the row and tree when dkim cleanup rejects", async () => {
@@ -411,9 +431,9 @@ describe("DomainsService", () => {
       await expect(svc.transferOwner(5, { id: "actor", isRoot: true }, "ghost")).rejects.toBeInstanceOf(NotFoundException);
     });
 
-    it("reassigns the owner, persists, and writes an audit record", async () => {
+    it("reassigns the owner, persists, and writes an audit record and a journal line", async () => {
       m.repo.findOne.mockResolvedValueOnce({ id: 5, domain: "d.com", ownerId: "old" });
-      m.accounts.findOne.mockResolvedValueOnce({ id: "new" });
+      m.accounts.findOne.mockResolvedValueOnce({ id: "new", email: "new@owner.test" });
       const res = await svc.transferOwner(5, { id: "actor", isRoot: false }, "new");
       expect(res.ownerId).toBe("new");
       expect(m.repo.save).toHaveBeenCalledWith(expect.objectContaining({ id: 5, ownerId: "new" }));
@@ -427,6 +447,12 @@ describe("DomainsService", () => {
           after: { ownerId: "new" },
         })
       );
+      expect(m.activity.record).toHaveBeenCalledWith({
+        action: "domains.owner-changed",
+        actorId: "actor",
+        entity: { type: "domain", id: 5, label: "d.com" },
+        details: { email: "new@owner.test" },
+      });
     });
   });
 });

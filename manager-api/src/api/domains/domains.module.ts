@@ -1,6 +1,7 @@
 import { ProtectionModule } from "../../core/protection/protection.module";
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
+import { ActivityLogModule } from "../../core/activity/activity-log.module";
 import { AuditLogModule } from "../../core/audit/audit-log.module";
 import { DkimModule } from "../../core/dkim/dkim.module";
 import { Account } from "../../core/entities/account.entity";
@@ -29,6 +30,7 @@ import { DomainsRspamdModule } from "./rspamd/rspamd.module";
     TypeOrmModule.forFeature([VirtualDomain, VirtualUser, Account, VirtualQuotaDomain]),
     CustomPermissionGuardModule,
     AuditLogModule,
+    ActivityLogModule,
     DkimModule,
     MailStorageModule,
     DomainsRecipientsModule,

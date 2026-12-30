@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { ActivityLogService } from "../../src/core/activity/activity-log.service";
 import request from "supertest";
 import { GeneralController } from "../../src/api/config/general.controller";
 import { RootGuard } from "../../src/core/auth/root.guard";
@@ -8,13 +9,18 @@ import { buildHarness, ROOT, USER, type Harness } from "../helpers/e2e";
 const base = "/api/v1/config/general";
 
 describe("GeneralController (e2e: root-only /config namespace)", () => {
+  const activity = { record: vi.fn().mockResolvedValue(undefined) };
   let h: Harness;
   const settings = { get: vi.fn(), update: vi.fn() };
 
   beforeAll(async () => {
     h = await buildHarness({
       controllers: [GeneralController],
-      providers: [RootGuard, { provide: AppSettingsService, useValue: settings }],
+      providers: [
+        { provide: ActivityLogService, useValue: activity },
+        RootGuard,
+        { provide: AppSettingsService, useValue: settings },
+      ],
     });
   });
   afterAll(() => h.close());
@@ -63,6 +69,10 @@ describe("GeneralController (e2e: root-only /config namespace)", () => {
     it("PUT stores the interface address", async () => {
       await api().put(base).set("Authorization", root()).send({ managerUrl: "https://mail-manager.example.com" }).expect(200);
       expect(settings.update).toHaveBeenCalledWith({ managerUrl: "https://mail-manager.example.com" });
+      expect(activity.record).toHaveBeenCalledWith({
+        action: "config.updated",
+        details: { section: "general", fields: ["managerUrl"] },
+      });
     });
   });
 

@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { ActivityLogService } from "../../src/core/activity/activity-log.service";
 import request from "supertest";
 import { RspamdController } from "../../src/api/rspamd/rspamd.controller";
 import { RspamdService } from "../../src/core/rspamd/rspamd.service";
 import { buildHarness, ROOT, USER, type Harness } from "../helpers/e2e";
 
 describe("RspamdController (e2e: auth + ACL + behavior)", () => {
+  const activity = { record: vi.fn().mockResolvedValue(undefined) };
   let h: Harness;
   const svc = {
     stats: vi.fn(),
@@ -17,7 +19,10 @@ describe("RspamdController (e2e: auth + ACL + behavior)", () => {
   beforeAll(async () => {
     h = await buildHarness({
       controllers: [RspamdController],
-      providers: [{ provide: RspamdService, useValue: svc }],
+      providers: [
+        { provide: ActivityLogService, useValue: activity },
+        { provide: RspamdService, useValue: svc },
+      ],
     });
   });
   afterAll(() => h.close());

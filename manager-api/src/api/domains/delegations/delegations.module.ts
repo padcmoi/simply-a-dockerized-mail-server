@@ -7,6 +7,7 @@ import { DomainDelegation } from "../../../core/entities/domain-delegation.entit
 import { VirtualAlias } from "../../../core/entities/virtual-alias.entity";
 import { VirtualDomain } from "../../../core/entities/virtual-domain.entity";
 import { VirtualUser } from "../../../core/entities/virtual-user.entity";
+import { ActivityLogModule } from "../../../core/activity/activity-log.module";
 import { MailerModule } from "../../../core/mailer/mailer.module";
 import { SettingsModule } from "../../../core/settings/settings.module";
 import { DelegationsController } from "./delegations.controller";
@@ -17,6 +18,7 @@ import { DelegationsService } from "./delegations.service";
     TypeOrmModule.forFeature([DomainDelegation, VirtualDomain, VirtualUser, VirtualAlias, Account, AccountInvitation]),
     CustomPermissionGuardModule,
     MailerModule,
+    ActivityLogModule,
     SettingsModule,
   ],
   providers: [DelegationsService],

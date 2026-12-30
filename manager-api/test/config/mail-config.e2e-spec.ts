@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { ActivityLogService } from "../../src/core/activity/activity-log.service";
 import { HttpStatus } from "@nestjs/common";
 import request from "supertest";
 import { MailConfigController } from "../../src/api/config/mail-config.controller";
@@ -12,6 +13,7 @@ const base = "/api/v1/config/mail";
 const ENABLED = { enabled: true, provider: "brevo", host: "smtp-relay.brevo.com", port: 587, secure: false };
 
 describe("MailConfigController (e2e: root-only /config namespace)", () => {
+  const activity = { record: vi.fn().mockResolvedValue(undefined) };
   let h: Harness;
   const settings = {
     list: vi.fn(),
@@ -27,7 +29,12 @@ describe("MailConfigController (e2e: root-only /config namespace)", () => {
   beforeAll(async () => {
     h = await buildHarness({
       controllers: [MailConfigController],
-      providers: [RootGuard, { provide: MailSettingsService, useValue: settings }, { provide: MailerService, useValue: mailer }],
+      providers: [
+        { provide: ActivityLogService, useValue: activity },
+        RootGuard,
+        { provide: MailSettingsService, useValue: settings },
+        { provide: MailerService, useValue: mailer },
+      ],
     });
   });
   afterAll(() => h.close());

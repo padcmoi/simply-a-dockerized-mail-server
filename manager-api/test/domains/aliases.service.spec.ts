@@ -360,10 +360,11 @@ describe("AliasesService", () => {
       await expect(svc.assignOwner(7, "example.test", "ghost")).rejects.toBeInstanceOf(NotFoundException);
     });
 
-    it("clearOwner releases the owner without touching accounts", async () => {
+    it("clearOwner releases the owner and reads who held it, for the journal", async () => {
       aliases.findOne.mockResolvedValue({ id: 7, domain: "example.test", ownerId: "acc-1", source: "a@example.test" });
+      accounts.findOne.mockResolvedValue({ id: "acc-1", email: "owner@example.test" });
       const saved = await svc.clearOwner(7, "example.test");
-      expect(accounts.findOne).not.toHaveBeenCalled();
+      expect(accounts.findOne).toHaveBeenCalledWith({ where: { id: "acc-1" } });
       expect(saved.ownerId).toBeNull();
     });
 

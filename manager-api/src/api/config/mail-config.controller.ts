@@ -1,3 +1,4 @@
+import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { Body, Controller, Get, HttpStatus, Post, Put, Req, UseGuards } from "@nestjs/common";
 import { randomInt } from "crypto";
 import type { Request } from "express";
@@ -34,7 +35,8 @@ type AuthedRequest = Request & { user: { id: string; email: string; isRoot: bool
 export class MailConfigController {
   constructor(
     private readonly settings: MailSettingsService,
-    private readonly mailer: MailerService
+    private readonly mailer: MailerService,
+    private readonly activity: ActivityLogService
   ) {}
 
   @Get()
@@ -45,8 +47,10 @@ export class MailConfigController {
 
   @Put()
   @SaveMailConfigDocs()
-  update(@Body(new ZodValidationPipe(saveMailConfigSchema)) body: SaveMailConfigDto) {
-    return this.settings.save(body);
+  async update(@Body(new ZodValidationPipe(saveMailConfigSchema)) body: SaveMailConfigDto) {
+    const view = await this.settings.save(body);
+    await this.activity.record({ action: "config.updated", details: { section: "mail", fields: Object.keys(body) } });
+    return view;
   }
 
   @Post("test")
@@ -75,6 +79,7 @@ export class MailConfigController {
   @SelectMailConfigDocs()
   async select(@Body(new ZodValidationPipe(selectMailConfigSchema)) body: SelectMailConfigDto) {
     await this.settings.select(body.provider);
+    await this.activity.record({ action: "config.mail-selected", details: { provider: body.provider } });
     return this.settings.list();
   }
 
@@ -82,6 +87,7 @@ export class MailConfigController {
   @DisableMailConfigDocs()
   async disable() {
     await this.settings.disable();
+    await this.activity.record({ action: "config.mail-disabled" });
     return this.settings.list();
   }
 }

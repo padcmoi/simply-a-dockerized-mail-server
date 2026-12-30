@@ -1,3 +1,4 @@
+import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { Body, Controller, Get, Put, UseGuards } from "@nestjs/common";
 import { Public } from "../../core/auth/auth.decorator";
 import { RootGuard } from "../../core/auth/root.guard";
@@ -10,7 +11,10 @@ import { UpdateThemeDto, updateThemeSchema } from "./theme.validation";
 @ThemeApi()
 @Controller({ path: "config/theme", version: "1" })
 export class AppThemeController {
-  constructor(private readonly theme: ThemeService) {}
+  constructor(
+    private readonly theme: ThemeService,
+    private readonly activity: ActivityLogService
+  ) {}
 
   // Read without a token, on purpose and alone in this namespace: the login
   // screen wears this theme, and the interface's own server fetches it before it
@@ -27,7 +31,9 @@ export class AppThemeController {
   @UseGuards(RootGuard)
   @Put()
   @UpdateAppThemeDocs()
-  update(@Body(new ZodValidationPipe(updateThemeSchema)) body: UpdateThemeDto) {
-    return this.theme.saveApp(body);
+  async update(@Body(new ZodValidationPipe(updateThemeSchema)) body: UpdateThemeDto) {
+    const view = await this.theme.saveApp(body);
+    await this.activity.record({ action: "config.updated", details: { section: "theme", fields: Object.keys(body) } });
+    return view;
   }
 }

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { ActivityLogService } from "../../src/core/activity/activity-log.service";
 import request from "supertest";
 import { AppThemeController } from "../../src/api/theme/app-theme.controller";
 import { RootGuard } from "../../src/core/auth/root.guard";
@@ -9,13 +10,14 @@ const base = "/api/v1/config/theme";
 const THEME = { light: { primary: "#2B7FFF" }, dark: { primary: "#00C950" } };
 
 describe("AppThemeController (e2e: public read, root-only write)", () => {
+  const activity = { record: vi.fn().mockResolvedValue(undefined) };
   let h: Harness;
   const theme = { readApp: vi.fn(), saveApp: vi.fn(), readAccount: vi.fn(), saveAccount: vi.fn() };
 
   beforeAll(async () => {
     h = await buildHarness({
       controllers: [AppThemeController],
-      providers: [RootGuard, { provide: ThemeService, useValue: theme }],
+      providers: [{ provide: ActivityLogService, useValue: activity }, RootGuard, { provide: ThemeService, useValue: theme }],
     });
   });
   afterAll(() => h.close());

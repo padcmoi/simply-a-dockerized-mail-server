@@ -1,3 +1,4 @@
+import { ActivityLogService } from "../../../core/activity/activity-log.service";
 import { ProtectionService } from "../../../core/protection/protection.service";
 import { Controller, Delete, Get, NotFoundException, Param, ParseIntPipe, Post, UseGuards } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -20,7 +21,8 @@ export class DkimController {
     @InjectRepository(VirtualDomain)
     private readonly domains: Repository<VirtualDomain>,
     private readonly dkim: DkimService,
-    private readonly protection: ProtectionService
+    private readonly protection: ProtectionService,
+    private readonly activity: ActivityLogService
   ) {}
 
   private async resolveDomain(domainId: number): Promise<string> {
@@ -53,7 +55,13 @@ export class DkimController {
     const domain = await this.resolveDomain(domainId);
     await this.protection.assertUnprotected("domain", domainId);
     await this.dkim.removeAll(domain).catch(() => undefined);
-    return this.dkim.create(domain);
+    const key = await this.dkim.create(domain);
+    await this.activity.record({
+      action: "dkim.rotated",
+      entity: { type: "domain", id: domainId, label: domain },
+      details: { selector: key.selector },
+    });
+    return key;
   }
 
   @Delete(":selector")
@@ -66,6 +74,12 @@ export class DkimController {
   async remove(@Param("domainId", ParseIntPipe) domainId: number, @Param("selector") selector: string) {
     const domain = await this.resolveDomain(domainId);
     await this.protection.assertUnprotected("domain", domainId);
-    return this.dkim.remove(domain, selector);
+    const result = await this.dkim.remove(domain, selector);
+    await this.activity.record({
+      action: "dkim.deleted",
+      entity: { type: "domain", id: domainId, label: domain },
+      details: { selector },
+    });
+    return result;
   }
 }

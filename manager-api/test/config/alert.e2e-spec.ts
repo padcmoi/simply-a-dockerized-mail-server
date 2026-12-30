@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { ActivityLogService } from "../../src/core/activity/activity-log.service";
 import request from "supertest";
 import { AlertController } from "../../src/api/config/alert.controller";
 import { RootGuard } from "../../src/core/auth/root.guard";
@@ -8,13 +9,18 @@ import { buildHarness, ROOT, USER, type Harness } from "../helpers/e2e";
 const base = "/api/v1/config/alert";
 
 describe("AlertController (e2e: root-only /config namespace)", () => {
+  const activity = { record: vi.fn().mockResolvedValue(undefined) };
   let h: Harness;
   const settings = { get: vi.fn(), update: vi.fn() };
 
   beforeAll(async () => {
     h = await buildHarness({
       controllers: [AlertController],
-      providers: [RootGuard, { provide: AppSettingsService, useValue: settings }],
+      providers: [
+        { provide: ActivityLogService, useValue: activity },
+        RootGuard,
+        { provide: AppSettingsService, useValue: settings },
+      ],
     });
   });
   afterAll(() => h.close());

@@ -1,3 +1,4 @@
+import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { Body, Controller, Get, Put, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { ZodValidationPipe } from "../../core/common/zod.pipe";
@@ -14,7 +15,10 @@ type AuthedRequest = Request & {
 @ThemeApi()
 @Controller({ path: "my-space/theme", version: "1" })
 export class AccountThemeController {
-  constructor(private readonly theme: ThemeService) {}
+  constructor(
+    private readonly theme: ThemeService,
+    private readonly activity: ActivityLogService
+  ) {}
 
   @Get()
   @GetAccountThemeDocs()
@@ -24,7 +28,9 @@ export class AccountThemeController {
 
   @Put()
   @UpdateAccountThemeDocs()
-  update(@Req() req: AuthedRequest, @Body(new ZodValidationPipe(updateThemeSchema)) body: UpdateThemeDto) {
-    return this.theme.saveAccount(req.user.id, body);
+  async update(@Req() req: AuthedRequest, @Body(new ZodValidationPipe(updateThemeSchema)) body: UpdateThemeDto) {
+    const view = await this.theme.saveAccount(req.user.id, body);
+    await this.activity.record({ action: "profile.updated", details: { fields: ["theme"] } });
+    return view;
   }
 }

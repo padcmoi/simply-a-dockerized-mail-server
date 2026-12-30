@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { ActivityLogService } from "../../src/core/activity/activity-log.service";
 import request from "supertest";
 import { MailCadenceController } from "../../src/api/config/mail-cadence.controller";
 import { RootGuard } from "../../src/core/auth/root.guard";
@@ -9,13 +10,18 @@ const base = "/api/v1/config/mail-cadence";
 const SETTINGS = { offlineNotifyAfterMs: 300000, offlineSweepIntervalMs: 20000, mailMinIntervalMs: 30000 };
 
 describe("MailCadenceController (e2e: root-only /config namespace)", () => {
+  const activity = { record: vi.fn().mockResolvedValue(undefined) };
   let h: Harness;
   const settings = { get: vi.fn(), update: vi.fn() };
 
   beforeAll(async () => {
     h = await buildHarness({
       controllers: [MailCadenceController],
-      providers: [RootGuard, { provide: AppSettingsService, useValue: settings }],
+      providers: [
+        { provide: ActivityLogService, useValue: activity },
+        RootGuard,
+        { provide: AppSettingsService, useValue: settings },
+      ],
     });
   });
   afterAll(() => h.close());

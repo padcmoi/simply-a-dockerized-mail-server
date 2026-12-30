@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { ActivityLogService } from "../../src/core/activity/activity-log.service";
 import request from "supertest";
 import { getRepositoryToken } from "@nestjs/typeorm";
 import { DkimController } from "../../src/api/domains/dkim/dkim.controller";
@@ -7,6 +8,7 @@ import { VirtualDomain } from "../../src/core/entities/virtual-domain.entity";
 import { buildHarness, ROOT, USER, type Harness } from "../helpers/e2e";
 
 describe("DkimController (e2e: auth + ACL + behavior)", () => {
+  const activity = { record: vi.fn().mockResolvedValue(undefined) };
   let h: Harness;
   const dkim = {
     list: vi.fn(),
@@ -27,6 +29,7 @@ describe("DkimController (e2e: auth + ACL + behavior)", () => {
     h = await buildHarness({
       controllers: [DkimController],
       providers: [
+        { provide: ActivityLogService, useValue: activity },
         { provide: DkimService, useValue: dkim },
         { provide: getRepositoryToken(VirtualDomain), useValue: domainRepo },
       ],
@@ -37,6 +40,7 @@ describe("DkimController (e2e: auth + ACL + behavior)", () => {
     h.cpg.reset();
     domainState.ownerId = null;
     domainState.missing = false;
+    activity.record.mockClear();
   });
 
   const api = () => request(h.app.getHttpServer());
@@ -93,6 +97,11 @@ describe("DkimController (e2e: auth + ACL + behavior)", () => {
       await api().post("/api/v1/domains/1/dkim/rotate").set("Authorization", auth(ROOT)).expect(201);
       expect(dkim.removeAll).toHaveBeenCalledWith("d1.test");
       expect(dkim.create).toHaveBeenCalledWith("d1.test");
+      expect(activity.record).toHaveBeenCalledWith({
+        action: "dkim.rotated",
+        entity: { type: "domain", id: 1, label: "d1.test" },
+        details: { selector: "dkim202607" },
+      });
     });
 
     it("201 even when the purge rejects (swallowed by .catch)", async () => {
@@ -112,6 +121,11 @@ describe("DkimController (e2e: auth + ACL + behavior)", () => {
       dkim.remove.mockResolvedValueOnce({ domain: "d1.test", selector: "dkim202601" });
       await api().delete("/api/v1/domains/1/dkim/dkim202601").set("Authorization", auth(ROOT)).expect(200);
       expect(dkim.remove).toHaveBeenCalledWith("d1.test", "dkim202601");
+      expect(activity.record).toHaveBeenCalledWith({
+        action: "dkim.deleted",
+        entity: { type: "domain", id: 1, label: "d1.test" },
+        details: { selector: "dkim202601" },
+      });
     });
 
     it("400 when :domainId is not an integer", async () => {

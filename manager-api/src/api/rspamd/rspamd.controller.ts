@@ -1,3 +1,4 @@
+import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { Body, Controller, Delete, Get, Patch, Query, UseGuards } from "@nestjs/common";
 import { paginationQuerySchema, type PaginationQuery } from "../../core/common/pagination.validation";
 import { ZodValidationPipe } from "../../core/common/zod.pipe";
@@ -14,7 +15,10 @@ export type { RspamdStats };
 @Controller({ path: "rspamd", version: "1" })
 @UseGuards(GlobalPermissionGuard)
 export class RspamdController {
-  constructor(private readonly rspamd: RspamdService) {}
+  constructor(
+    private readonly rspamd: RspamdService,
+    private readonly activity: ActivityLogService
+  ) {}
 
   @RequireGlobalPermissions([{ resource: "rspamd", actions: ["access", "view-rspamd-stats"] }])
   @GetStatsDocs()
@@ -46,8 +50,14 @@ export class RspamdController {
   @RequireGlobalPermissions([{ resource: "rspamd", actions: ["access", "edit-rspamd-thresholds"] }])
   @SaveActionsDocs()
   @Patch("actions")
-  saveActions(@Body(new ZodValidationPipe(saveRspamdActionsSchema)) body: SaveRspamdActionsDto) {
-    return this.rspamd.saveActions(body);
+  async saveActions(@Body(new ZodValidationPipe(saveRspamdActionsSchema)) body: SaveRspamdActionsDto) {
+    const result = await this.rspamd.saveActions(body);
+    await this.activity.record({
+      action: "rspamd.actions-updated",
+      entity: { type: "service", label: "rspamd" },
+      details: { ...body },
+    });
+    return result;
   }
 
   // Deliberately NOT the same action as the save above, now that actions can be
@@ -58,7 +68,9 @@ export class RspamdController {
   @RequireGlobalPermissions([{ resource: "rspamd", actions: ["access", "reset-rspamd-thresholds"] }])
   @ResetActionsDocs()
   @Delete("actions")
-  resetActions() {
-    return this.rspamd.resetActions();
+  async resetActions() {
+    const result = await this.rspamd.resetActions();
+    await this.activity.record({ action: "rspamd.actions-reset", entity: { type: "service", label: "rspamd" } });
+    return result;
   }
 }

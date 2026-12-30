@@ -69,8 +69,17 @@ export class AccountsService {
     return this.risk.listFor(id);
   }
 
-  forgetNetwork(id: string, countryCode: string, asn: number) {
-    return this.risk.forget(id, countryCode.toUpperCase().slice(0, 2), asn);
+  async forgetNetwork(id: string, countryCode: string, asn: number) {
+    const code = countryCode.toUpperCase().slice(0, 2);
+    const result = await this.risk.forget(id, code, asn);
+    const account = await this.accounts.findOne({ where: { id } });
+    await this.activity.record({
+      action: "accounts.network-forgotten",
+      subjectId: id,
+      entity: { type: "account", id, label: account?.email ?? null },
+      details: { countryCode: code, asn },
+    });
+    return result;
   }
 
   // `notInGroup` (a group id) filters out accounts that are already members of
@@ -341,9 +350,9 @@ export class AccountsService {
   }
 
   private async assertAccount(accountId: string) {
-    if (!(await this.accounts.findOne({ where: { id: accountId } }))) {
-      throw new NotFoundException(`Account #${accountId} not found`);
-    }
+    const account = await this.accounts.findOne({ where: { id: accountId } });
+    if (!account) throw new NotFoundException(`Account #${accountId} not found`);
+    return account;
   }
 
   private async domainIdByName(names: string[]): Promise<Map<string, number>> {
@@ -440,7 +449,7 @@ export class AccountsService {
   // Attach an unassigned recipient/alias to this account, or detach one it owns.
   // The account side manages ownership globally; `owner_id` is the single source.
   async attachRecipient(accountId: string, recipientId: number) {
-    await this.assertAccount(accountId);
+    const account = await this.assertAccount(accountId);
     const recipient = await this.virtualUsers.findOne({ where: { id: recipientId } });
     if (!recipient) throw new NotFoundException(`Recipient #${recipientId} not found`);
     if (recipient.email.toLowerCase().startsWith("postmaster@")) {
@@ -460,18 +469,33 @@ export class AccountsService {
       );
     }
     recipient.ownerId = accountId;
-    return this.virtualUsers.save(recipient);
+    const saved = await this.virtualUsers.save(recipient);
+    await this.activity.record({
+      action: "recipients.owner-assigned",
+      subjectId: accountId,
+      entity: { type: "recipient", id: recipientId, label: recipient.email },
+      details: { email: account.email },
+    });
+    return saved;
   }
 
   async detachRecipient(accountId: string, recipientId: number) {
     const recipient = await this.virtualUsers.findOne({ where: { id: recipientId, ownerId: accountId } });
     if (!recipient) throw new NotFoundException(`Recipient #${recipientId} not owned by account #${accountId}`);
     recipient.ownerId = null;
-    return this.virtualUsers.save(recipient);
+    const saved = await this.virtualUsers.save(recipient);
+    const account = await this.accounts.findOne({ where: { id: accountId } });
+    await this.activity.record({
+      action: "recipients.owner-cleared",
+      subjectId: accountId,
+      entity: { type: "recipient", id: recipientId, label: recipient.email },
+      details: { email: account?.email ?? null },
+    });
+    return saved;
   }
 
   async attachAlias(accountId: string, aliasId: number) {
-    await this.assertAccount(accountId);
+    const account = await this.assertAccount(accountId);
     const alias = await this.aliases.findOne({ where: { id: aliasId } });
     if (!alias) throw new NotFoundException(`Alias #${aliasId} not found`);
     if (alias.source.toLowerCase().startsWith("postmaster@")) {
@@ -480,13 +504,28 @@ export class AccountsService {
       });
     }
     alias.ownerId = accountId;
-    return this.aliases.save(alias);
+    const saved = await this.aliases.save(alias);
+    await this.activity.record({
+      action: "aliases.owner-assigned",
+      subjectId: accountId,
+      entity: { type: "alias", id: aliasId, label: alias.source },
+      details: { email: account.email },
+    });
+    return saved;
   }
 
   async detachAlias(accountId: string, aliasId: number) {
     const alias = await this.aliases.findOne({ where: { id: aliasId, ownerId: accountId } });
     if (!alias) throw new NotFoundException(`Alias #${aliasId} not owned by account #${accountId}`);
     alias.ownerId = null;
-    return this.aliases.save(alias);
+    const saved = await this.aliases.save(alias);
+    const account = await this.accounts.findOne({ where: { id: accountId } });
+    await this.activity.record({
+      action: "aliases.owner-cleared",
+      subjectId: accountId,
+      entity: { type: "alias", id: aliasId, label: alias.source },
+      details: { email: account?.email ?? null },
+    });
+    return saved;
   }
 }

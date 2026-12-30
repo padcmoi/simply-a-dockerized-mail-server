@@ -1,3 +1,4 @@
+import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { Body, Controller, Get, Put, UseGuards } from "@nestjs/common";
 import { RootGuard } from "../../core/auth/root.guard";
 import { ZodValidationPipe } from "../../core/common/zod.pipe";
@@ -9,7 +10,10 @@ import { UpdateLoginRiskDto, updateLoginRiskSchema } from "./login-risk.validati
 @UseGuards(RootGuard)
 @Controller({ path: "config/login-risk", version: "1" })
 export class LoginRiskController {
-  constructor(private readonly settings: AppSettingsService) {}
+  constructor(
+    private readonly settings: AppSettingsService,
+    private readonly activity: ActivityLogService
+  ) {}
 
   @Get()
   @GetLoginRiskDocs()
@@ -21,6 +25,7 @@ export class LoginRiskController {
   @UpdateLoginRiskDocs()
   async update(@Body(new ZodValidationPipe(updateLoginRiskSchema)) body: UpdateLoginRiskDto) {
     await this.settings.update(body);
+    await this.activity.record({ action: "config.updated", details: { section: "login-risk", fields: Object.keys(body) } });
     return this.view();
   }
 

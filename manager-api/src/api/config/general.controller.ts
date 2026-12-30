@@ -1,3 +1,4 @@
+import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { Body, Controller, Get, Put, UseGuards } from "@nestjs/common";
 import { RootGuard } from "../../core/auth/root.guard";
 import { ZodValidationPipe } from "../../core/common/zod.pipe";
@@ -10,7 +11,10 @@ import { UpdateGeneralDto, updateGeneralSchema } from "./general.validation";
 @UseGuards(RootGuard)
 @Controller({ path: "config/general", version: "1" })
 export class GeneralController {
-  constructor(private readonly settings: AppSettingsService) {}
+  constructor(
+    private readonly settings: AppSettingsService,
+    private readonly activity: ActivityLogService
+  ) {}
 
   @Get()
   @GetGeneralDocs()
@@ -28,6 +32,7 @@ export class GeneralController {
   @UpdateGeneralDocs()
   async update(@Body(new ZodValidationPipe(updateGeneralSchema)) body: UpdateGeneralDto) {
     const view = await this.settings.update(body);
+    await this.activity.record({ action: "config.updated", details: { section: "general", fields: Object.keys(body) } });
     return { managerUrl: view.managerUrl };
   }
 }

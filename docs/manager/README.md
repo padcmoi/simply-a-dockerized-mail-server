@@ -30,8 +30,9 @@ this app is down. Nothing here is in the delivery path.
 8. [support.md](support.md) -- support tickets, the live conversation, and the
    notification system built on top of them.
 9. [server-tools.md](server-tools.md) -- the server-wide pages: Rspamd,
-   Postfix queue, Sieve blocklist, API tokens, and Supervision (the machine's
-   own CPU, load, memory and network).
+   Postfix queue, Sieve blocklist, API tokens, Supervision (the machine's
+   own CPU, load, memory and network), and the activity journal (every action
+   an account takes, who and on what).
 10. [configuration.md](configuration.md) -- the root-only Configuration area:
     the manager's mail provider, how the server's own mail leaves (locally or
     through relays), email cadence, the public interface address, and the

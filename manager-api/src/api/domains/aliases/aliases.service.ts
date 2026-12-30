@@ -95,14 +95,30 @@ export class AliasesService {
     const account = await this.accounts.findOne({ where: { id: ownerId } });
     if (!account) throw new NotFoundException(`Account #${ownerId} not found`);
     alias.ownerId = ownerId;
-    return this.aliases.save(alias);
+    const saved = await this.aliases.save(alias);
+    await this.activity.record({
+      action: "aliases.owner-assigned",
+      subjectId: ownerId,
+      entity: { type: "alias", id, label: alias.source },
+      details: { email: account.email },
+    });
+    return saved;
   }
 
   // Release this alias's owner (set it back to empty). Always allowed.
   async clearOwner(id: number, domain: string) {
     const alias = await this.get(id, domain);
+    const formerOwnerId = alias.ownerId;
     alias.ownerId = null;
-    return this.aliases.save(alias);
+    const saved = await this.aliases.save(alias);
+    const formerOwner = formerOwnerId ? await this.accounts.findOne({ where: { id: formerOwnerId } }) : null;
+    await this.activity.record({
+      action: "aliases.owner-cleared",
+      subjectId: formerOwnerId ?? undefined,
+      entity: { type: "alias", id, label: alias.source },
+      details: { email: formerOwner?.email ?? null },
+    });
+    return saved;
   }
 
   // `query.limit` absent = legacy unpaginated behavior, still relied on by
@@ -185,7 +201,11 @@ export class AliasesService {
         userEndDate: input.userEndDate ?? null,
       })
     );
-    await this.activity.record({ action: "aliases.created", entity: { type: "alias", id: saved.id, label: source } });
+    await this.activity.record({
+      action: "aliases.created",
+      entity: { type: "alias", id: saved.id, label: source },
+      details: { destination: input.destination },
+    });
     return saved;
   }
 

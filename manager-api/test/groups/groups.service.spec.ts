@@ -3,6 +3,7 @@ import { ConflictException, ForbiddenException, NotFoundException } from "@nestj
 import { GroupsService } from "../../src/api/groups/groups.service";
 import type { PaginationQuery } from "../../src/core/common/pagination.validation";
 import type { ActingUser, AntiEscalationService } from "../../src/core/acl/anti-escalation.service";
+import type { ActivityLogService } from "../../src/core/activity/activity-log.service";
 import type { AuditLogService } from "../../src/core/audit/audit-log.service";
 import type { SetDomainPermissionsDto, SetGlobalPermissionsDto } from "../../src/api/groups/groups.validation";
 import { Account } from "../../src/core/entities/account.entity";
@@ -70,6 +71,7 @@ function makeMocks() {
     domains: repoMock<VirtualDomain>(),
     cpg,
     auditLog: providerMock<AuditLogService>({ record: vi.fn() }),
+    activity: providerMock<ActivityLogService>({ record: vi.fn(async () => undefined) }),
     antiEscalation: providerMock<AntiEscalationService>({
       assertActingUserHolds: vi.fn(),
       assertActingUserCanReplace: vi.fn(),
@@ -85,7 +87,17 @@ describe("GroupsService", () => {
 
   beforeEach(() => {
     m = makeMocks();
-    svc = new GroupsService(m.groups, m.accounts, m.profiles, m.groupMembers, m.domains, m.cpg, m.auditLog, m.antiEscalation);
+    svc = new GroupsService(
+      m.groups,
+      m.accounts,
+      m.profiles,
+      m.groupMembers,
+      m.domains,
+      m.cpg,
+      m.auditLog,
+      m.antiEscalation,
+      m.activity
+    );
     // Sensible defaults so the many collaborators a method touches never blow up
     // on undefined; individual tests override the ones they assert on.
     m.groups.findOne.mockResolvedValue(makeGroup());
@@ -218,6 +230,12 @@ describe("GroupsService", () => {
       expect(m.cpg.guard.setGroupOwner).toHaveBeenCalledWith("new-group-id", "owner");
       expect(m.cpg.guard.updateGroup).not.toHaveBeenCalled();
       expect(m.cpg.guard.setDefaultGroup).not.toHaveBeenCalled();
+      expect(m.activity.record).toHaveBeenCalledWith({
+        action: "groups.created",
+        subjectId: undefined,
+        entity: { type: "group", id: "new-group-id", label: "New" },
+        details: null,
+      });
     });
 
     it("applies a description when provided", async () => {
@@ -355,6 +373,13 @@ describe("GroupsService", () => {
       expect(m.cpg.guard.deleteGroup).not.toHaveBeenCalled();
       expect(m.auditLog.record).toHaveBeenCalledWith(
         expect.objectContaining({ action: "group.deleted", after: { detachedAccountIds: ["a1", "a2"] } })
+      );
+      expect(m.activity.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "groups.deleted",
+          entity: expect.objectContaining({ type: "group", id: GID }),
+          details: { count: 2 },
+        })
       );
       expect(res).toEqual({ ok: true });
     });
@@ -599,12 +624,15 @@ describe("GroupsService", () => {
 
     it("root assigns the account and returns the refreshed member list", async () => {
       m.groups.findOne.mockResolvedValue(makeGroup());
-      m.accounts.findOne.mockResolvedValue({ id: AID });
+      m.accounts.findOne.mockResolvedValue({ id: AID, email: "a@x.com" });
       m.groupMembers.find.mockResolvedValue([{ accountId: AID }]);
       m.accounts.find.mockResolvedValue([{ id: AID, email: "a@x.com" }]);
       m.profiles.find.mockResolvedValue([]);
       const res = await svc.addMember(GID, ROOT, AID);
       expect(m.cpg.guard.assignAccountToGroup).toHaveBeenCalledWith(AID, GID);
+      expect(m.activity.record).toHaveBeenCalledWith(
+        expect.objectContaining({ action: "groups.member-added", subjectId: AID, details: { email: "a@x.com" } })
+      );
       expect(res).toEqual([{ id: AID, email: "a@x.com", displayName: null, avatarUrl: null }]);
     });
   });

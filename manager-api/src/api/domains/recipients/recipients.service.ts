@@ -116,14 +116,29 @@ export class RecipientsService {
     const account = await this.accounts.findOne({ where: { id: ownerId } });
     if (!account) throw new NotFoundException(`Account #${ownerId} not found`);
     recipient.ownerId = ownerId;
-    return this.recipients.save(recipient);
+    const saved = await this.recipients.save(recipient);
+    await this.activity.record({
+      action: "recipients.owner-assigned",
+      subjectId: ownerId,
+      entity: { type: "recipient", id, label: recipient.email },
+      details: { email: account.email },
+    });
+    return saved;
   }
 
   // Release this recipient's owner (set it back to empty). Always allowed.
   async clearOwner(id: number, domain: string) {
     const recipient = await this.get(id, domain);
+    const formerOwnerId = recipient.ownerId;
     recipient.ownerId = null;
-    return this.recipients.save(recipient);
+    const saved = await this.recipients.save(recipient);
+    await this.activity.record({
+      action: "recipients.owner-cleared",
+      subjectId: formerOwnerId ?? undefined,
+      entity: { type: "recipient", id, label: recipient.email },
+      details: { email: await this.resolveOwnerEmail(formerOwnerId) },
+    });
+    return saved;
   }
 
   private async resolveOwnerEmail(ownerId: string | null): Promise<string | null> {
@@ -368,7 +383,11 @@ export class RecipientsService {
         userEndDate: input.userEndDate ?? null,
       })
     );
-    await this.activity.record({ action: "recipients.created", entity: { type: "recipient", id: saved.id, label: email } });
+    await this.activity.record({
+      action: "recipients.created",
+      entity: { type: "recipient", id: saved.id, label: email },
+      details: { quota: input.quota },
+    });
     return saved;
   }
 

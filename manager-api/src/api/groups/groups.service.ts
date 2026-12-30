@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { InjectRepository } from "@nestjs/typeorm";
 import { In, Like, Not, Repository } from "typeorm";
 import { resolveSearchColumn, resolveSortColumn, type PaginationQuery } from "../../core/common/pagination.validation";
+import { ActivityLogService, type ActivityAction } from "../../core/activity/activity-log.service";
 import { AuditLogService } from "../../core/audit/audit-log.service";
 import { CustomPermissionGuardService } from "../../core/custom-permission-guard/custom-permission-guard.service";
 import type { GlobalAction } from "../../core/custom-permission-guard/permission-catalog";
@@ -42,8 +43,18 @@ export class GroupsService {
     @InjectRepository(VirtualDomain) private readonly domains: Repository<VirtualDomain>,
     private readonly cpg: CustomPermissionGuardService,
     private readonly auditLog: AuditLogService,
-    private readonly antiEscalation: AntiEscalationService
+    private readonly antiEscalation: AntiEscalationService,
+    private readonly activity: ActivityLogService
   ) {}
+
+  private recordGroup(
+    action: Extract<ActivityAction, `groups.${string}`>,
+    group: { id: string; name: string },
+    details: Record<string, unknown> | null = null,
+    subjectId?: string
+  ) {
+    return this.activity.record({ action, subjectId, entity: { type: "group", id: group.id, label: group.name }, details });
+  }
 
   // `query.limit` absent = legacy unpaginated behavior, still relied on by
   // useGroups() picker consumers (accounts/index.vue's invite modal,
@@ -113,6 +124,7 @@ export class GroupsService {
     await this.cpg.guard.setGroupOwner(groupId, ownerId);
     if (input.description) await this.cpg.guard.updateGroup(groupId, { description: input.description });
     if (input.isDefault) await this.applyDefaultGroup(groupId, actingUserId);
+    await this.recordGroup("groups.created", { id: groupId, name: input.name });
 
     return this.toItem(await this.findOrFail(groupId));
   }
@@ -189,6 +201,7 @@ export class GroupsService {
         after: { invisible: input.invisible },
       });
     }
+    await this.recordGroup("groups.updated", { id, name: input.name ?? group.name }, { fields: Object.keys(input) });
 
     return this.toItem(await this.findOrFail(id, actingUser));
   }
@@ -258,6 +271,7 @@ export class GroupsService {
       entityId: id,
       after: { detachedAccountIds: members.map((m) => m.accountId) },
     });
+    await this.recordGroup("groups.deleted", group, { count: members.length });
 
     return { ok: true };
   }
@@ -304,7 +318,7 @@ export class GroupsService {
   }
 
   async setGlobalPermissions(id: string, actingUser: ActingUser, permissions: SetGlobalPermissionsDto["permissions"]) {
-    await this.findOrFail(id, actingUser);
+    const group = await this.findOrFail(id, actingUser);
 
     const before = await this.cpg.guard.findGroupGlobalPermissions(id);
 
@@ -336,12 +350,13 @@ export class GroupsService {
       before,
       after: permissions,
     });
+    await this.recordGroup("groups.permissions-updated", group, { scope: "global", count: permissions.length });
 
     return this.getDetail(id, actingUser);
   }
 
   async setDomainPermissions(id: string, actingUser: ActingUser, permissions: SetDomainPermissionsDto["permissions"]) {
-    await this.findOrFail(id, actingUser);
+    const group = await this.findOrFail(id, actingUser);
 
     if (permissions.length) {
       const domainIds = [...new Set(permissions.map((p) => p.domainId))];
@@ -368,6 +383,7 @@ export class GroupsService {
       before,
       after: permissions,
     });
+    await this.recordGroup("groups.permissions-updated", group, { scope: "domain", count: permissions.length });
 
     return this.getDetail(id, actingUser);
   }
@@ -388,6 +404,7 @@ export class GroupsService {
       before: { ownerId: before },
       after: { ownerId: newOwnerId },
     });
+    await this.recordGroup("groups.owner-changed", group, { email: newOwner.email }, newOwnerId);
 
     return this.getDetail(id, actingUser);
   }
@@ -461,6 +478,7 @@ export class GroupsService {
     await this.antiEscalation.assertActingUserHolds(actingUser, groupGlobal, groupDomain);
 
     await this.cpg.guard.assignAccountToGroup(accountId, id);
+    await this.recordGroup("groups.member-added", group, { email: account.email }, accountId);
     return this.memberList(id);
   }
 
@@ -485,6 +503,7 @@ export class GroupsService {
     for (const account of accounts) {
       await this.cpg.guard.assignAccountToGroup(account.id, id);
     }
+    await this.recordGroup("groups.members-added", group, { count: accounts.length });
     return { added: accounts.length };
   }
 
@@ -496,6 +515,8 @@ export class GroupsService {
       throw new NotFoundException(`Account #${accountId} is not a member of group #${id}`);
     }
     await this.cpg.guard.removeAccountFromGroup(accountId, id);
+    const account = await this.accounts.findOne({ where: { id: accountId } });
+    await this.recordGroup("groups.member-removed", group, { email: account?.email ?? null }, accountId);
     return this.memberList(id);
   }
 
@@ -511,7 +532,7 @@ export class GroupsService {
     if (!actingUser.isRoot) {
       throw new ForbiddenException("Only a root account can assign every account to a group");
     }
-    await this.findOrFail(id, actingUser);
+    const group = await this.findOrFail(id, actingUser);
     const accounts = await this.accounts.find({ select: { id: true } });
     for (const account of accounts) {
       await this.cpg.guard.assignAccountToGroup(account.id, id);
@@ -523,6 +544,7 @@ export class GroupsService {
       entityId: id,
       after: { count: accounts.length },
     });
+    await this.recordGroup("groups.members-added", group, { count: accounts.length });
     return this.memberList(id);
   }
 
@@ -532,7 +554,7 @@ export class GroupsService {
     if (!actingUser.isRoot) {
       throw new ForbiddenException("Only a root account can remove every member of a group");
     }
-    await this.findOrFail(id, actingUser);
+    const group = await this.findOrFail(id, actingUser);
     const rows = await this.groupMembers.find({ where: { groupId: id } });
     for (const row of rows) {
       await this.cpg.guard.removeAccountFromGroup(row.accountId, id);
@@ -544,6 +566,7 @@ export class GroupsService {
       entityId: id,
       before: { count: rows.length },
     });
+    await this.recordGroup("groups.members-removed", group, { count: rows.length });
     return this.memberList(id);
   }
 

@@ -603,11 +603,17 @@ describe("RecipientsService", () => {
       expect(recipients.save).not.toHaveBeenCalled();
     });
 
-    it("clearOwner releases the owner without touching accounts", async () => {
+    it("clearOwner releases the owner and journals who held it", async () => {
       recipients.findOne.mockResolvedValue({ id: 9, domain: FQDN, ownerId: "acc-1", email: `j@${FQDN}` });
+      accounts.findOne.mockResolvedValue({ email: "owner@example.test" });
       const saved = await svc.clearOwner(9, FQDN);
-      expect(accounts.findOne).not.toHaveBeenCalled();
       expect(saved.ownerId).toBeNull();
+      expect(activity.record).toHaveBeenCalledWith({
+        action: "recipients.owner-cleared",
+        subjectId: "acc-1",
+        entity: { type: "recipient", id: 9, label: `j@${FQDN}` },
+        details: { email: "owner@example.test" },
+      });
     });
   });
 });

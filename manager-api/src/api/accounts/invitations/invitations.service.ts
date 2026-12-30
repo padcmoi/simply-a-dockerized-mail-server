@@ -185,6 +185,17 @@ export class AccountsInvitationsService {
       fromDomain: domain.domain,
       groupNames: groups.map((g) => g.name),
     });
+    await this.activity.record({
+      action: "accounts.invited",
+      entity: { type: "domain", id: domain.id, label: domain.domain },
+      details: {
+        email: input.email,
+        groups: groups.map((g) => g.name),
+        recipients: recipientIds.length,
+        aliases: aliasIds.length,
+        owner: Boolean(input.makeOwner),
+      },
+    });
     return { ok: true };
   }
 

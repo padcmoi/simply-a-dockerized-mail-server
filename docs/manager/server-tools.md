@@ -1,8 +1,8 @@
 # Server-wide tools
 
-Five pages that act on the whole server rather than on one domain: the spam
-filter, the mail queue, the sender blocklist, API tokens, and the machine the
-whole stack runs on.
+Six pages that act on the whole server rather than on one domain: the spam
+filter, the mail queue, the sender blocklist, API tokens, the machine the
+whole stack runs on, and the activity journal.
 
 ## Rspamd
 
@@ -143,3 +143,38 @@ container's veth as if it were the machine's interface.
 
 How long the recorded history is kept is a root-only setting, documented in
 [configuration.md](configuration.md).
+
+## Activity journal
+
+[`/admin/activity`](../../manager-ui/app/pages/admin/activity.vue) for the whole
+server, [`/profile/activity`](../../manager-ui/app/pages/profile/activity.vue)
+for one's own account. Every action an account takes in the manager writes one
+line: who did it, what it was about, when, from which address and device. It is
+the log of the server's administration, so an action that changes something and
+writes no line is a bug.
+
+A line carries the account that acted, the object (a domain, a mailbox, a
+group, a sender) by its name, and a few facts about the change, never content
+or a secret: the fields that changed, a quota, the caps of a delegation, the
+outbound mode, never a password, a key or a relay's credentials.
+
+What is journaled, by family:
+
+| Family                | Events                                                                                                                                                                                                                                               |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in and sessions  | sign-in, refused sign-in, far-away sign-in, sign-out, a session revoked, every session of an account closed, the session history purged, two-factor and security question changes                                                                    |
+| Accounts              | updated, deleted, invited, a known network forgotten                                                                                                                                                                                                 |
+| Domains               | created with its quota, updated, deleted, handed to another owner, its DKIM key renewed or deleted                                                                                                                                                   |
+| Delegations           | given to an account, an invitation sent, an open link created, an invitation changed or cancelled, the caps changed, withdrawn, each with what it allows: mailboxes, aliases and quota                                                               |
+| Mailboxes and aliases | created (a mailbox with its quota, an alias with its target, delegated creations included), updated, deleted, handed to an account or released, auto-routing folders                                                                                 |
+| Groups                | created, updated, deleted, permissions changed, owner changed, members added or removed                                                                                                                                                              |
+| Server                | Postfix settings (with the outbound mode, local or through a relay), DMARC settings (with the sending turned on or off), DMARC sends and inbox scans, antispam thresholds, sender blocklist, Postfix queue, Fail2ban, antivirus, protection, backups |
+| Configuration         | every section of System > Configuration saved, the manager's mail provider chosen or turned off, a sign-in provider saved or removed, the theme                                                                                                      |
+| API tokens            | created, updated, revoked, regenerated, revealed, deleted                                                                                                                                                                                            |
+
+A new action is a new name in `ACTIVITY_ACTIONS`
+([activity-log.service.ts](../../manager-api/src/core/activity/activity-log.service.ts)),
+a short name and a sentence in each language (`activity.action` and
+`activity.event` of the locale files), and an icon family in
+[useActivityLabel.ts](../../manager-ui/app/composables/useActivityLabel.ts). A
+line of an action the interface has not caught up with shows its raw name.

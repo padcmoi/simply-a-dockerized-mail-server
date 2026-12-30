@@ -2,6 +2,7 @@ import { HttpStatus, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { randomBytes } from "crypto";
 import { IsNull, MoreThan, Repository } from "typeorm";
+import { ActivityLogService } from "../../../core/activity/activity-log.service";
 import { ApiError } from "../../../core/common/api-error";
 import { Account } from "../../../core/entities/account.entity";
 import { AccountInvitation } from "../../../core/entities/account-invitation.entity";
@@ -45,8 +46,13 @@ export class DelegationsService {
     @InjectRepository(Account) private readonly accounts: Repository<Account>,
     @InjectRepository(AccountInvitation) private readonly invitations: Repository<AccountInvitation>,
     private readonly mailer: MailerService,
-    private readonly appSettings: AppSettingsService
+    private readonly appSettings: AppSettingsService,
+    private readonly activity: ActivityLogService
   ) {}
+
+  private capsOf(caps: DelegationCapsDto) {
+    return { maxRecipients: caps.maxRecipients, maxAliases: caps.maxAliases, quotaMb: caps.quotaMb };
+  }
 
   async resolveDomain(domainId: number): Promise<VirtualDomain> {
     const found = await this.domains.findOne({ where: { id: domainId } });
@@ -218,6 +224,12 @@ export class DelegationsService {
 
     if (account) {
       await this.upsertRow(domain, account.id, actingUserId, input);
+      await this.activity.record({
+        action: "delegations.granted",
+        subjectId: account.id,
+        entity: { type: "domain", id: domain.id, label: domain.domain },
+        details: { email: account.email, ...this.capsOf(input) },
+      });
       return { mode: "granted" as const, email: account.email };
     }
 
@@ -250,6 +262,11 @@ export class DelegationsService {
       fromDomain: domain.domain,
       groupNames: [],
     });
+    await this.activity.record({
+      action: "delegations.invited",
+      entity: { type: "domain", id: domain.id, label: domain.domain },
+      details: { email: input.email, ...this.capsOf(input) },
+    });
     return { mode: "invited" as const, email: input.email };
   }
 
@@ -277,6 +294,11 @@ export class DelegationsService {
         note: caps.note,
       })
     );
+    await this.activity.record({
+      action: "delegations.link-created",
+      entity: { type: "domain", id: domain.id, label: domain.domain },
+      details: { note: caps.note ?? null, ...this.capsOf(caps) },
+    });
     return { token, link: this.inviteLink(baseUrl, token) };
   }
 
@@ -293,6 +315,11 @@ export class DelegationsService {
     inv.expiresAt = expiryFrom(input.expiresDays);
     if (inv.email === null) inv.note = input.note;
     await this.invitations.save(inv);
+    await this.activity.record({
+      action: "delegations.invitation-updated",
+      entity: { type: "domain", id: domain.id, label: domain.domain },
+      details: { email: inv.email, note: inv.note ?? null, ...this.capsOf(input) },
+    });
     return { ok: true };
   }
 
@@ -301,6 +328,12 @@ export class DelegationsService {
     if (!inv || inv.acceptedAt) throw new NotFoundException(`Invitation #${invitationId} not found on domain #${domainId}`);
     inv.expiresAt = new Date();
     await this.invitations.save(inv);
+    const domain = await this.domains.findOne({ where: { id: domainId } });
+    await this.activity.record({
+      action: "delegations.invitation-revoked",
+      entity: { type: "domain", id: domainId, label: domain?.domain ?? null },
+      details: { email: inv.email, note: inv.note ?? null },
+    });
     return { ok: true };
   }
 
@@ -330,13 +363,31 @@ export class DelegationsService {
     existing.maxRecipients = caps.maxRecipients;
     existing.maxAliases = caps.maxAliases;
     existing.quotaMb = caps.quotaMb;
-    return this.delegations.save(existing);
+    const saved = await this.delegations.save(existing);
+    const account = await this.accounts.findOne({ where: { id: accountId } });
+    await this.activity.record({
+      action: "delegations.updated",
+      subjectId: accountId,
+      entity: { type: "domain", id: domain.id, label: domain.domain },
+      details: { email: account?.email ?? null, ...this.capsOf(caps) },
+    });
+    return saved;
   }
 
   async revoke(domainId: number, accountId: string): Promise<{ ok: true }> {
     const existing = await this.delegations.findOne({ where: { accountId, domainId } });
     if (!existing) throw new NotFoundException(`No delegation for account ${accountId} on domain #${domainId}`);
     await this.delegations.remove(existing);
+    const [domain, account] = await Promise.all([
+      this.domains.findOne({ where: { id: domainId } }),
+      this.accounts.findOne({ where: { id: accountId } }),
+    ]);
+    await this.activity.record({
+      action: "delegations.revoked",
+      subjectId: accountId,
+      entity: { type: "domain", id: domainId, label: domain?.domain ?? null },
+      details: { email: account?.email ?? null },
+    });
     return { ok: true };
   }
 

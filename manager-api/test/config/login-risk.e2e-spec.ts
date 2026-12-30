@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { ActivityLogService } from "../../src/core/activity/activity-log.service";
 import request from "supertest";
 import { LoginRiskController } from "../../src/api/config/login-risk.controller";
 import {
@@ -22,13 +23,18 @@ const SETTINGS = {
 };
 
 describe("LoginRiskController (e2e: root-only /config namespace)", () => {
+  const activity = { record: vi.fn().mockResolvedValue(undefined) };
   let h: Harness;
   const settings = { get: vi.fn(), update: vi.fn() };
 
   beforeAll(async () => {
     h = await buildHarness({
       controllers: [LoginRiskController],
-      providers: [RootGuard, { provide: AppSettingsService, useValue: settings }],
+      providers: [
+        { provide: ActivityLogService, useValue: activity },
+        RootGuard,
+        { provide: AppSettingsService, useValue: settings },
+      ],
     });
   });
   afterAll(() => h.close());

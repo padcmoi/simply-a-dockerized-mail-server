@@ -1,3 +1,4 @@
+import { ActivityLogService } from "../../../core/activity/activity-log.service";
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Like, Repository } from "typeorm";
@@ -10,7 +11,8 @@ export const REJECT_SENDERS_SORTABLE_COLUMNS = ["sender", "enabled", "createdAt"
 export class RejectSendersService {
   constructor(
     @InjectRepository(SieveRejectSender)
-    private readonly repo: Repository<SieveRejectSender>
+    private readonly repo: Repository<SieveRejectSender>,
+    private readonly activity: ActivityLogService
   ) {}
 
   // `query.limit` absent = legacy unpaginated behavior, still relied on by
@@ -34,20 +36,35 @@ export class RejectSendersService {
     if (await this.repo.findOne({ where: { sender } })) {
       throw new ConflictException(`Sender ${sender} already blocked`);
     }
-    return this.repo.save(this.repo.create({ sender, enabled: 1, createdAt: new Date(), updatedAt: new Date() }));
+    const saved = await this.repo.save(this.repo.create({ sender, enabled: 1, createdAt: new Date(), updatedAt: new Date() }));
+    await this.activity.record({
+      action: "reject-senders.created",
+      entity: { type: "reject-sender", id: saved.id, label: sender },
+    });
+    return saved;
   }
 
   async toggle(id: number, enabled: boolean) {
     const current = await this.repo.findOne({ where: { id } });
     if (!current) throw new NotFoundException();
     current.enabled = enabled ? 1 : 0;
-    return this.repo.save(current);
+    const saved = await this.repo.save(current);
+    await this.activity.record({
+      action: "reject-senders.updated",
+      entity: { type: "reject-sender", id, label: current.sender },
+      details: { enabled },
+    });
+    return saved;
   }
 
   async remove(id: number) {
     const current = await this.repo.findOne({ where: { id } });
     if (!current) throw new NotFoundException();
     await this.repo.remove(current);
+    await this.activity.record({
+      action: "reject-senders.deleted",
+      entity: { type: "reject-sender", id, label: current.sender },
+    });
     return { ok: true };
   }
 }

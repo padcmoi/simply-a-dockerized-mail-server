@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { ActivityLogService } from "../../src/core/activity/activity-log.service";
 import request from "supertest";
 import type { Type } from "@nestjs/common";
 import { AccountsController } from "../../src/api/accounts/crud/crud.controller";
@@ -220,6 +221,7 @@ const SETTINGS: Case[] = [
 ];
 
 describe("protection enforcement (e2e: every guarded route refuses a protected resource, root included)", () => {
+  const activity = { record: vi.fn().mockResolvedValue(undefined) };
   let h: Harness;
 
   beforeAll(async () => {
@@ -235,6 +237,7 @@ describe("protection enforcement (e2e: every guarded route refuses a protected r
     h = await buildHarness({
       controllers,
       providers: [
+        { provide: ActivityLogService, useValue: activity },
         { provide: RecipientsService, useValue: recipients },
         { provide: AliasesService, useValue: aliases },
         { provide: AccountsService, useValue: accounts },

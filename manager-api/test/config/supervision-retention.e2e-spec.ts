@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { ActivityLogService } from "../../src/core/activity/activity-log.service";
 import request from "supertest";
 import { SupervisionRetentionController } from "../../src/api/config/supervision-retention.controller";
 import { MAX_RETENTION_MS, MIN_RETENTION_MS } from "../../src/api/config/supervision-retention.validation";
@@ -11,13 +12,18 @@ const MONTH = 30 * 86_400_000;
 const SETTINGS = { supervisionRetentionMs: MONTH };
 
 describe("SupervisionRetentionController (e2e: root-only /config namespace)", () => {
+  const activity = { record: vi.fn().mockResolvedValue(undefined) };
   let h: Harness;
   const settings = { get: vi.fn(), update: vi.fn() };
 
   beforeAll(async () => {
     h = await buildHarness({
       controllers: [SupervisionRetentionController],
-      providers: [RootGuard, { provide: AppSettingsService, useValue: settings }],
+      providers: [
+        { provide: ActivityLogService, useValue: activity },
+        RootGuard,
+        { provide: AppSettingsService, useValue: settings },
+      ],
     });
   });
   afterAll(() => h.close());

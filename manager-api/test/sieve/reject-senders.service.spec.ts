@@ -1,18 +1,21 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { ConflictException, NotFoundException } from "@nestjs/common";
 import { RejectSendersService } from "../../src/api/sieve/reject-senders/reject-senders.service";
 import { SieveRejectSender } from "../../src/core/entities/sieve-reject-sender.entity";
-import { repoMock } from "../helpers/mocks";
+import type { ActivityLogService } from "../../src/core/activity/activity-log.service";
+import { providerMock, repoMock } from "../helpers/mocks";
 
 describe("RejectSendersService", () => {
   let repo: ReturnType<typeof repoMock<SieveRejectSender>>;
   let svc: RejectSendersService;
+  let activity: ReturnType<typeof providerMock<ActivityLogService>>;
 
   beforeEach(() => {
+    activity = providerMock<ActivityLogService>({ record: vi.fn(async () => undefined) });
     repo = repoMock<SieveRejectSender>();
     // save echoes a persisted row (id assigned) -- non-default, kept as before.
     repo.save.mockImplementation((x) => Promise.resolve({ id: 1, ...x }));
-    svc = new RejectSendersService(repo);
+    svc = new RejectSendersService(repo, activity);
   });
 
   describe("list", () => {
@@ -50,6 +53,10 @@ describe("RejectSendersService", () => {
       repo.findOne.mockResolvedValue(null);
       await svc.create("a@b.com");
       expect(repo.save).toHaveBeenCalledWith(expect.objectContaining({ sender: "a@b.com", enabled: 1 }));
+      expect(activity.record).toHaveBeenCalledWith({
+        action: "reject-senders.created",
+        entity: { type: "reject-sender", id: 1, label: "a@b.com" },
+      });
     });
   });
 
@@ -60,9 +67,14 @@ describe("RejectSendersService", () => {
     });
 
     it("sets enabled to 1 / 0", async () => {
-      repo.findOne.mockResolvedValue({ id: 1, enabled: 0 });
+      repo.findOne.mockResolvedValue({ id: 1, enabled: 0, sender: "a@b.com" });
       await svc.toggle(1, true);
       expect(repo.save).toHaveBeenCalledWith(expect.objectContaining({ enabled: 1 }));
+      expect(activity.record).toHaveBeenCalledWith({
+        action: "reject-senders.updated",
+        entity: { type: "reject-sender", id: 1, label: "a@b.com" },
+        details: { enabled: true },
+      });
     });
   });
 
@@ -73,11 +85,15 @@ describe("RejectSendersService", () => {
     });
 
     it("removes and returns ok", async () => {
-      const row = { id: 1 };
+      const row = { id: 1, sender: "a@b.com" };
       repo.findOne.mockResolvedValue(row);
       const res = await svc.remove(1);
       expect(repo.remove).toHaveBeenCalledWith(row);
       expect(res).toEqual({ ok: true });
+      expect(activity.record).toHaveBeenCalledWith({
+        action: "reject-senders.deleted",
+        entity: { type: "reject-sender", id: 1, label: "a@b.com" },
+      });
     });
   });
 });

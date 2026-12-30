@@ -21,7 +21,7 @@ import { MfaMethod } from "../mfa/mfa-challenge.store";
 import { MfaLoginService } from "../mfa/mfa-login.service";
 import { MfaService } from "../mfa/mfa.service";
 import { ChangeMyPasswordDto, UpdateProfileDto } from "./jwt.validation";
-import { ActivityLogService } from "../../activity/activity-log.service";
+import { ActivityLogService, type ActivityAction } from "../../activity/activity-log.service";
 
 // Columns the session-history list may sort by, mapped to their real SQL
 // expressions (never interpolate the raw request value -- see resolveSortColumn).
@@ -386,6 +386,7 @@ export class JwtAuthService {
       .where("account_id = :accountId", { accountId })
       .andWhere("(revoked_at IS NOT NULL OR expires_at <= :now)", { now })
       .execute();
+    await this.recordSessionSweep("auth.sessions.purged", accountId, res.affected ?? 0);
     return { ok: true, purged: res.affected ?? 0 };
   }
 
@@ -397,7 +398,18 @@ export class JwtAuthService {
       { accountId, revokedAt: IsNull(), expiresAt: MoreThan(new Date()) },
       { revokedAt: new Date() }
     );
+    await this.recordSessionSweep("auth.sessions.revoked-all", accountId, res.affected ?? 0);
     return { ok: true, revoked: res.affected ?? 0 };
+  }
+
+  private async recordSessionSweep(action: Extract<ActivityAction, `auth.sessions.${string}`>, accountId: string, count: number) {
+    const account = await this.accounts.findOne({ where: { id: accountId } });
+    await this.activity.record({
+      action,
+      subjectId: accountId,
+      entity: { type: "account", id: accountId, label: account?.email ?? null },
+      details: { count },
+    });
   }
 
   // The current password is verified before anything is written: possessing a

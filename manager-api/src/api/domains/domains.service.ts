@@ -5,6 +5,7 @@ import { statfs } from "fs/promises";
 import { EntityManager, In, Repository } from "typeorm";
 import { ApiError } from "../../core/common/api-error";
 import { resolveSortColumn, type PaginationQuery } from "../../core/common/pagination.validation";
+import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { AuditLogService } from "../../core/audit/audit-log.service";
 import { sha512crypt } from "../../core/common/sha512-crypt";
 import { DkimKey, DkimService } from "../../core/dkim/dkim.service";
@@ -48,7 +49,8 @@ export class DomainsService {
     private readonly quotaDomains: Repository<VirtualQuotaDomain>,
     private readonly dkim: DkimService,
     private readonly auditLog: AuditLogService,
-    private readonly storage: MailStorageService
+    private readonly storage: MailStorageService,
+    private readonly activity: ActivityLogService
   ) {}
 
   // Access is already gated by GlobalPermissionGuard/DomainPermissionGuard at
@@ -173,6 +175,11 @@ export class DomainsService {
     } catch (e) {
       this.log.warn(`DKIM key generation failed for ${saved.domain}: ${(e as Error).message}`);
     }
+    await this.activity.record({
+      action: "domains.created",
+      entity: { type: "domain", id: saved.id, label: saved.domain },
+      details: { quota: input.quota },
+    });
     return { ...saved, dkim };
   }
 
@@ -223,7 +230,13 @@ export class DomainsService {
       current.userEndDate ? String(current.userEndDate) : null,
       current.domain
     );
-    return this.repo.save(current);
+    const saved = await this.repo.save(current);
+    await this.activity.record({
+      action: "domains.updated",
+      entity: { type: "domain", id, label: current.domain },
+      details: { fields: Object.keys(input) },
+    });
+    return saved;
   }
 
   // Deleting the row cascades `virtual_users`, `virtual_aliases` and both
@@ -238,6 +251,7 @@ export class DomainsService {
     });
     await this.repo.remove(target);
     await this.storage.removeDomain(target.domain);
+    await this.activity.record({ action: "domains.deleted", entity: { type: "domain", id, label: target.domain } });
     return { ok: true };
   }
 
@@ -268,6 +282,12 @@ export class DomainsService {
       entityId: id,
       before: { ownerId: before },
       after: { ownerId: newOwnerId },
+    });
+    await this.activity.record({
+      action: "domains.owner-changed",
+      actorId: actingUser.id,
+      entity: { type: "domain", id, label: domain.domain },
+      details: { email: newOwner.email },
     });
 
     return domain;

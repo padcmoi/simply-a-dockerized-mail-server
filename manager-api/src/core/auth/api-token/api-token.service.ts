@@ -127,6 +127,12 @@ export class ApiTokenService {
       if ((e as { code?: string }).code === "ER_DUP_ENTRY") throw new ConflictException("A token with this name already exists");
       throw e;
     }
+    await this.activity.record({
+      action: "api-tokens.updated",
+      actorId: accountId,
+      entity: { type: "api-token", id: token.id, label: token.name },
+      details: { fields: Object.keys(input) },
+    });
     return this.toSafe(token);
   }
 

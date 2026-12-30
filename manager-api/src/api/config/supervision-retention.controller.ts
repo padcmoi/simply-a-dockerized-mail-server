@@ -1,3 +1,4 @@
+import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { Body, Controller, Get, Put, UseGuards } from "@nestjs/common";
 import { RootGuard } from "../../core/auth/root.guard";
 import { ZodValidationPipe } from "../../core/common/zod.pipe";
@@ -13,7 +14,10 @@ import { UpdateSupervisionRetentionDto, updateSupervisionRetentionSchema } from 
 @UseGuards(RootGuard)
 @Controller({ path: "config/supervision", version: "1" })
 export class SupervisionRetentionController {
-  constructor(private readonly settings: AppSettingsService) {}
+  constructor(
+    private readonly settings: AppSettingsService,
+    private readonly activity: ActivityLogService
+  ) {}
 
   @Get()
   @GetSupervisionRetentionDocs()
@@ -23,7 +27,9 @@ export class SupervisionRetentionController {
 
   @Put()
   @UpdateSupervisionRetentionDocs()
-  update(@Body(new ZodValidationPipe(updateSupervisionRetentionSchema)) body: UpdateSupervisionRetentionDto) {
-    return this.settings.update(body);
+  async update(@Body(new ZodValidationPipe(updateSupervisionRetentionSchema)) body: UpdateSupervisionRetentionDto) {
+    const view = await this.settings.update(body);
+    await this.activity.record({ action: "config.updated", details: { section: "supervision", fields: Object.keys(body) } });
+    return view;
   }
 }

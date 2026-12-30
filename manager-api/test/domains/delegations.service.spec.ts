@@ -11,6 +11,7 @@ import { VirtualDomain } from "../../src/core/entities/virtual-domain.entity";
 import { VirtualUser } from "../../src/core/entities/virtual-user.entity";
 import type { MailerService } from "../../src/core/mailer/mailer.service";
 import type { AppSettingsService } from "../../src/core/settings/app-settings.service";
+import type { ActivityLogService } from "../../src/core/activity/activity-log.service";
 import { type Loose, entity, providerMock, qbMock, repoMock } from "../helpers/mocks";
 
 const MB = 1024 * 1024;
@@ -40,6 +41,7 @@ describe("DelegationsService", () => {
   let invitations: Loose<Repository<AccountInvitation>>;
   let mailer: Loose<MailerService>;
   let appSettings: Loose<AppSettingsService>;
+  let activity: Loose<ActivityLogService>;
   let svc: DelegationsService;
 
   const caps = { maxRecipients: 5, maxAliases: 7, quotaMb: 100, expiresDays: 7, note: null };
@@ -55,7 +57,8 @@ describe("DelegationsService", () => {
     appSettings = providerMock<AppSettingsService>({
       get: vi.fn().mockReturnValue({ offlineNotifyAfterMs: 0, offlineSweepIntervalMs: 0, mailMinIntervalMs: 0, managerUrl: "" }),
     });
-    svc = new DelegationsService(delegations, domains, recipients, aliases, accounts, invitations, mailer, appSettings);
+    activity = providerMock<ActivityLogService>({ record: vi.fn(async () => undefined) });
+    svc = new DelegationsService(delegations, domains, recipients, aliases, accounts, invitations, mailer, appSettings, activity);
     delegations.save.mockImplementation(async (x: object) => x);
     invitations.save.mockImplementation(async (x: object) => x);
     invitations.find.mockResolvedValue([]);
@@ -157,6 +160,12 @@ describe("DelegationsService", () => {
         expect.objectContaining({ accountId: "acc", domainId: 1, maxRecipients: 5, maxAliases: 7, quotaMb: 100 })
       );
       expect(mailer.sendInvitation).not.toHaveBeenCalled();
+      expect(activity.record).toHaveBeenCalledWith({
+        action: "delegations.granted",
+        subjectId: "acc",
+        entity: expect.objectContaining({ type: "domain", label: FQDN }),
+        details: { email: "acc@x.io", maxRecipients: 5, maxAliases: 7, quotaMb: 100 },
+      });
     });
 
     it("invites an unknown email with the caps staged and sends the mail", async () => {
@@ -179,6 +188,11 @@ describe("DelegationsService", () => {
         expect.objectContaining({ to: "new@x.io", fromDomain: FQDN, groupNames: [] })
       );
       expect(delegations.save).not.toHaveBeenCalled();
+      expect(activity.record).toHaveBeenCalledWith({
+        action: "delegations.invited",
+        entity: expect.objectContaining({ type: "domain", label: FQDN }),
+        details: { email: "new@x.io", maxRecipients: 5, maxAliases: 7, quotaMb: 100 },
+      });
     });
   });
 
@@ -193,6 +207,11 @@ describe("DelegationsService", () => {
         expect.objectContaining({ email: null, delegationDomainId: 1, delegationQuotaMb: 100 })
       );
       expect(mailer.sendInvitation).not.toHaveBeenCalled();
+      expect(activity.record).toHaveBeenCalledWith({
+        action: "delegations.link-created",
+        entity: expect.objectContaining({ type: "domain", label: FQDN }),
+        details: expect.objectContaining({ maxRecipients: 5, maxAliases: 7, quotaMb: 100 }),
+      });
     });
 
     it("stores the free note naming who the link is meant for", async () => {
@@ -513,6 +532,13 @@ describe("DelegationsService", () => {
       await expect(svc.revoke(1, "acc")).resolves.toEqual({ ok: true });
       expect(delegations.remove).toHaveBeenCalledWith(row);
       expect(recipients.delete).not.toHaveBeenCalled();
+      expect(activity.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "delegations.revoked",
+          subjectId: "acc",
+          entity: expect.objectContaining({ type: "domain" }),
+        })
+      );
     });
   });
 

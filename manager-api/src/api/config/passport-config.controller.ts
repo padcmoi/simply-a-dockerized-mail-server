@@ -1,3 +1,4 @@
+import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, Put, UseGuards } from "@nestjs/common";
 import { findProvider } from "../../core/auth/passport/passport-providers";
 import { PassportAuthService } from "../../core/auth/passport/passport.service";
@@ -26,7 +27,8 @@ export class PassportConfigController {
   constructor(
     private readonly settings: AppSettingsService,
     private readonly passport: PassportAuthService,
-    private readonly registry: ProviderRegistryService
+    private readonly registry: ProviderRegistryService,
+    private readonly activity: ActivityLogService
   ) {}
 
   @Get()
@@ -45,6 +47,7 @@ export class PassportConfigController {
   @UpdatePassportConfigDocs()
   async update(@Body(new ZodValidationPipe(updatePassportConfigSchema)) body: UpdatePassportConfigDto) {
     await this.settings.update(body);
+    await this.activity.record({ action: "config.updated", details: { section: "passport", fields: Object.keys(body) } });
     return this.get();
   }
 
@@ -64,6 +67,7 @@ export class PassportConfigController {
       // request problem rather than a server one.
       throw new BadRequestException((err as Error).message);
     }
+    await this.activity.record({ action: "config.passport-provider-saved", details: { provider } });
     return this.get();
   }
 
@@ -72,6 +76,7 @@ export class PassportConfigController {
   async removeProvider(@Param("provider") provider: string) {
     if (!findProvider(provider)) throw new NotFoundException(`Unknown provider ${provider}`);
     await this.registry.remove(provider);
+    await this.activity.record({ action: "config.passport-provider-removed", details: { provider } });
     return this.get();
   }
 }
