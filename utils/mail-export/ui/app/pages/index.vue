@@ -31,7 +31,7 @@ function mailbox() {
   const security = chosen ? chosen.security : form.value.security;
   return {
     host: chosen ? chosen.host : form.value.host.trim(),
-    port: chosen ? chosen.port : (form.value.port ?? (security === "tls" ? 993 : 143)),
+    port: chosen ? chosen.port : form.value.port || (security === "tls" ? 993 : 143),
     security,
     insecure: chosen ? false : form.value.insecure,
     user: form.value.user.trim(),

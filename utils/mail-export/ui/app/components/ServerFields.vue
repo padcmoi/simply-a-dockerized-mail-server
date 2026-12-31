@@ -5,6 +5,15 @@ const props = defineProps<{ plainAllowed: boolean }>();
 
 const { t } = useI18n();
 
+// Empty means the usual port of the security picked, shown greyed in the field.
+const port = computed({
+  get: () => (form.value.port ? String(form.value.port) : ""),
+  set: (value: string) => {
+    const digits = value.replace(/\D/g, "").slice(0, 5);
+    form.value.port = digits && Number(digits) > 0 ? Math.min(Number(digits), 65535) : undefined;
+  },
+});
+
 const securities = computed(() =>
   (["tls", "starttls", "none"] satisfies Security[])
     .filter((value) => value !== "none" || props.plainAllowed)
@@ -18,12 +27,13 @@ const securities = computed(() =>
       <UInput v-model="form.host" icon="i-lucide-server" placeholder="imap.example.com" autocomplete="off" class="w-full" />
     </UFormField>
     <UFormField :label="t('form.port')">
-      <UInputNumber
-        v-model="form.port"
-        :min="1"
-        :max="65535"
+      <UInput
+        v-model="port"
+        icon="i-lucide-hash"
+        inputmode="numeric"
+        maxlength="5"
         :placeholder="form.security === 'tls' ? '993' : '143'"
-        :format-options="{ useGrouping: false }"
+        autocomplete="off"
         class="w-full"
       />
     </UFormField>
