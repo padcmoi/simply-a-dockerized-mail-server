@@ -5,12 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] - 2026-12-31
+## [2.2.2] - 2026-12-31
 
 ### Fixed
 
-- fix(api): each line of the activity journal holds what its action changed, field by field, the value before and after for an update, the values set for a creation and taken away for a deletion, what entered and left a set of rights, and a secret only as changed, never its value (31-12-2026)
-- fix(ui): the event of a journal line that holds more than its row opens a side panel with the account, the object, the address and the device, then each changed field as a diff, the old value in red with a minus and the new one in green with a plus, a sign-in staying plain text (31-12-2026)
+- Each line of the activity journal holds what its action changed, field by field, the value before and after for an update, the values set for a creation and taken away for a deletion, what entered and left a set of rights, and a secret only as changed, never its value _(api)_ [78a69a2](https://github.com/padcmoi/simply-a-dockerized-mail-server/commit/78a69a215a99f039c960a4d501af4abaa8c461e8) (31-12-2026)
+- The event of a journal line that holds more than its row opens a side panel with the account, the object, the address and the device, then each changed field as a diff, the old value in red with a minus and the new one in green with a plus, a sign-in staying plain text _(ui)_ [01f23bb](https://github.com/padcmoi/simply-a-dockerized-mail-server/commit/01f23bbb982bb49d3cc4c1728e50b02a9bff998e) (31-12-2026)
 
 ## [2.2.1] - 2026-12-30
 
