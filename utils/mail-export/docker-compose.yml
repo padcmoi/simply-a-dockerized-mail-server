@@ -1,0 +1,75 @@
+# The mail export of Simply: a page where a person exports a whole IMAP mailbox
+# into a zip archive. Independent of the mail stack: its own project, its own
+# network, its own .env next to this file (see .env.sample).
+#
+#   cd utils/mail-export && docker compose up -d --build
+#
+# Two containers: the page (Nuxt, the only one reachable, over HTTPS) and the
+# API that copies the mailboxes, reached by the page alone on their network.
+name: simply-mail-export
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  mail-export-api:
+    <<: *hardening
+    container_name: simply-mail-export-api
+    build:
+      context: ./api
+    image: simply-mail-export-api:local
+    environment:
+      MAIL_EXPORT_PARALLEL: ${MAIL_EXPORT_PARALLEL:-2}
+      MAIL_EXPORT_KEEP_DAYS: ${MAIL_EXPORT_KEEP_DAYS:-7}
+      MAIL_EXPORT_MIN_FREE_MB: ${MAIL_EXPORT_MIN_FREE_MB:-2048}
+      MAIL_EXPORT_ALLOW_PRIVATE: ${MAIL_EXPORT_ALLOW_PRIVATE:-no}
+      MAIL_EXPORT_PUBLIC_URL: ${MAIL_EXPORT_PUBLIC_URL:-}
+      MAIL_EXPORT_MICROSOFT_CLIENT_ID: ${MAIL_EXPORT_MICROSOFT_CLIENT_ID:-}
+      MAIL_EXPORT_MICROSOFT_CLIENT_SECRET: ${MAIL_EXPORT_MICROSOFT_CLIENT_SECRET:-}
+      MAIL_EXPORT_MICROSOFT_TENANT: ${MAIL_EXPORT_MICROSOFT_TENANT:-common}
+      MAIL_EXPORT_GOOGLE_CLIENT_ID: ${MAIL_EXPORT_GOOGLE_CLIENT_ID:-}
+      MAIL_EXPORT_GOOGLE_CLIENT_SECRET: ${MAIL_EXPORT_GOOGLE_CLIENT_SECRET:-}
+      MAIL_EXPORT_GOOGLE_SERVICE_ACCOUNT: ${MAIL_EXPORT_GOOGLE_SERVICE_ACCOUNT:-}
+    volumes:
+      - ${MAIL_EXPORT_DATA_PATH:-../../volumes/mail-export}:/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket; socket.create_connection(('127.0.0.1', 8080), 3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  mail-export-ui:
+    <<: *hardening
+    container_name: simply-mail-export-ui
+    build:
+      context: ./ui
+    image: simply-mail-export-ui:local
+    environment:
+      MAIL_EXPORT_TLS: ${MAIL_EXPORT_TLS:-yes}
+      MAIL_EXPORT_CERT: /etc/letsencrypt/live/${MAIL_EXPORT_CERT_NAME:-mail.example.com}/fullchain.pem
+      MAIL_EXPORT_KEY: /etc/letsencrypt/live/${MAIL_EXPORT_CERT_NAME:-mail.example.com}/privkey.pem
+      NUXT_API_TARGET: http://mail-export-api:8080
+    volumes:
+      - ${MAIL_EXPORT_LETSENCRYPT_PATH:-/etc/letsencrypt}:/etc/letsencrypt:ro
+    ports:
+      - "${MAIL_EXPORT_BIND:-0.0.0.0}:${MAIL_EXPORT_PORT:-51244}:3000"
+    depends_on:
+      mail-export-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('node:net').connect(3000, '127.0.0.1').on('connect', () => process.exit(0)).on('error', () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
