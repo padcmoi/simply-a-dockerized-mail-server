@@ -2439,6 +2439,15 @@ export interface Locales {
     deviceOn: string;
     unknownDevice: string;
     empty: string;
+    detail: {
+      account: string;
+      entity: string;
+      where: string;
+      device: string;
+      changes: string;
+      facts: string;
+      opaque: string;
+    };
     farByDistance: string;
     farByNetwork: string;
     farByExpired: string;

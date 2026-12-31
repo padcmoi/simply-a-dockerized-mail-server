@@ -20,10 +20,15 @@ const props = defineProps<{
   withAccount?: boolean;
 }>();
 
-const { t, locale } = useI18n();
+const { t } = useI18n();
 const { formatDateTime } = useDateTime();
-const { label, actionLabel, icon } = useActivityLabel();
+const { label, actionLabel, icon, deviceLabel, countryName } = useActivityLabel();
 const { isRoot, hasGlobal } = usePermissions();
+
+// The line read whole in the side panel. It stays picked once the panel closes,
+// so the panel slides out with its content still in it.
+const picked = ref<ActivityRow | null>(null);
+const reading = ref(false);
 
 const canOpenAccount = computed(() => isRoot.value || (hasGlobal("accounts", "access") && hasGlobal("accounts", "view-account")));
 
@@ -64,19 +69,16 @@ const columns = computed<DataTableColumn<ActivityRow>[]>(() => [
   { key: "ip", label: t("activity.col.ip"), value: (row) => row.ip ?? "", sortable: false },
 ]);
 
-function countryName(code: string) {
-  if (!code) return "";
-  try {
-    return new Intl.DisplayNames([locale.value.split("_")[0] ?? "en"], { type: "region" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-}
+// A line opens in the side panel when it holds more than the table shows: what
+// it changed, or a fact of its own. A sign-in, with nothing past its row, does not.
+const readable = (row: ActivityRow) => {
+  const { diffs, facts } = activityDetail(row.details);
+  return diffs.length + facts.length > 0;
+};
 
-function deviceLabel(ua: string | null) {
-  const parsed = parseUserAgent(ua);
-  if (parsed.browser && parsed.os) return t("activity.deviceOn", { browser: parsed.browser, os: parsed.os });
-  return parsed.browser ?? parsed.os ?? t("activity.unknownDevice");
+function read(row: ActivityRow) {
+  picked.value = row;
+  reading.value = true;
 }
 </script>
 
@@ -120,7 +122,16 @@ function deviceLabel(ua: string | null) {
 
     <template #action="{ row }">
       <FullTooltip :text="label(row)">
-        <span class="flex items-center gap-2 min-w-0">
+        <button
+          v-if="readable(row)"
+          type="button"
+          class="flex items-center gap-2 min-w-0 text-left text-primary hover:underline cursor-pointer"
+          @click="read(row)"
+        >
+          <UIcon :name="icon(row.action)" class="size-4 shrink-0" />
+          <span>{{ truncateChars(label(row), 64) }}</span>
+        </button>
+        <span v-else class="flex items-center gap-2 min-w-0">
           <UIcon :name="icon(row.action)" class="size-4 shrink-0 text-muted" />
           <span>{{ truncateChars(label(row), 64) }}</span>
         </span>
@@ -148,4 +159,6 @@ function deviceLabel(ua: string | null) {
       </span>
     </template>
   </DataTable>
+
+  <ActivityDetail v-if="picked" v-model:open="reading" :line="picked" />
 </template>

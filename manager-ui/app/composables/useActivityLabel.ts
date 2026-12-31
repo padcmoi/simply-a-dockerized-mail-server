@@ -48,7 +48,23 @@ function textOf(value: unknown) {
 }
 
 export function useActivityLabel() {
-  const { t, te } = useI18n();
+  const { t, te, locale } = useI18n();
+
+  // The browser and the system a line was written from, as a reader names them.
+  function deviceLabel(ua: string | null) {
+    const parsed = parseUserAgent(ua);
+    if (parsed.browser && parsed.os) return t("activity.deviceOn", { browser: parsed.browser, os: parsed.os });
+    return parsed.browser ?? parsed.os ?? t("activity.unknownDevice");
+  }
+
+  function countryName(code: string) {
+    if (!code) return "";
+    try {
+      return new Intl.DisplayNames([locale.value.split("_")[0] ?? "en"], { type: "region" }).of(code) ?? code;
+    } catch {
+      return code;
+    }
+  }
 
   // A size the line carries, in bytes, between brackets; nothing on a line
   // written before the journal kept it.
@@ -156,5 +172,5 @@ export function useActivityLabel() {
     return ICONS.find(([prefix]) => action.startsWith(prefix))?.[1] ?? "i-lucide-circle-dot";
   }
 
-  return { label, actionLabel, icon };
+  return { label, actionLabel, icon, deviceLabel, countryName };
 }
