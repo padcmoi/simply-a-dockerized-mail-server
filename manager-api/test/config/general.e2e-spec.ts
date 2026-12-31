@@ -67,11 +67,16 @@ describe("GeneralController (e2e: root-only /config namespace)", () => {
     });
 
     it("PUT stores the interface address", async () => {
+      settings.update.mockResolvedValueOnce({ managerUrl: "https://mail-manager.example.com" });
       await api().put(base).set("Authorization", root()).send({ managerUrl: "https://mail-manager.example.com" }).expect(200);
       expect(settings.update).toHaveBeenCalledWith({ managerUrl: "https://mail-manager.example.com" });
       expect(activity.record).toHaveBeenCalledWith({
         action: "config.updated",
-        details: { section: "general", fields: ["managerUrl"] },
+        details: {
+          section: "general",
+          fields: ["managerUrl"],
+          changes: { managerUrl: { from: "https://example.com", to: "https://mail-manager.example.com" } },
+        },
       });
     });
   });

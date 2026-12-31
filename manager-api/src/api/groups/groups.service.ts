@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { InjectRepository } from "@nestjs/typeorm";
 import { In, Like, Not, Repository } from "typeorm";
 import { resolveSearchColumn, resolveSortColumn, type PaginationQuery } from "../../core/common/pagination.validation";
+import { changesOf, createdOf, setChangeOf } from "../../core/activity/activity-changes";
 import { ActivityLogService, type ActivityAction } from "../../core/activity/activity-log.service";
 import { AuditLogService } from "../../core/audit/audit-log.service";
 import { CustomPermissionGuardService } from "../../core/custom-permission-guard/custom-permission-guard.service";
@@ -32,6 +33,11 @@ const GROUP_MEMBERS_SEARCH_EXPR: Record<(typeof GROUP_MEMBERS_SEARCHABLE_COLUMNS
   email: "a.email LIKE :s",
   displayName: "CONCAT_WS(' ', p.first_name, p.last_name) LIKE :s",
 };
+
+// One right as a line of the journal's diff: its domain when it has one, then
+// the resource and the action.
+const permissionText = (entry: { resource: string; action: string; domainId?: number }) =>
+  `${entry.domainId === undefined ? "" : `#${entry.domainId} `}${entry.resource}:${entry.action}`;
 
 @Injectable()
 export class GroupsService {
@@ -124,13 +130,24 @@ export class GroupsService {
     await this.cpg.guard.setGroupOwner(groupId, ownerId);
     if (input.description) await this.cpg.guard.updateGroup(groupId, { description: input.description });
     if (input.isDefault) await this.applyDefaultGroup(groupId, actingUserId);
-    await this.recordGroup("groups.created", { id: groupId, name: input.name });
+    await this.recordGroup(
+      "groups.created",
+      { id: groupId, name: input.name },
+      { changes: createdOf({ name: input.name, description: input.description ?? null, isDefault: input.isDefault ?? false }) }
+    );
 
     return this.toItem(await this.findOrFail(groupId));
   }
 
   async update(id: string, actingUser: ActingUser, input: UpdateGroupDto) {
     const group = await this.findOrFail(id, actingUser);
+    const before = {
+      name: group.name,
+      description: group.description,
+      isDefault: group.isDefault === 1,
+      protected: group.isProtected === 1,
+      invisible: group.isInvisible === 1,
+    };
     if (input.name !== undefined && input.name !== group.name) {
       const clash = await this.groups.findOne({ where: { name: input.name, id: Not(id) } });
       if (clash) throw new ConflictException(`Group "${input.name}" already exists`);
@@ -201,7 +218,11 @@ export class GroupsService {
         after: { invisible: input.invisible },
       });
     }
-    await this.recordGroup("groups.updated", { id, name: input.name ?? group.name }, { fields: Object.keys(input) });
+    await this.recordGroup(
+      "groups.updated",
+      { id, name: input.name ?? group.name },
+      { fields: Object.keys(input), changes: changesOf(before, input) }
+    );
 
     return this.toItem(await this.findOrFail(id, actingUser));
   }
@@ -350,7 +371,11 @@ export class GroupsService {
       before,
       after: permissions,
     });
-    await this.recordGroup("groups.permissions-updated", group, { scope: "global", count: permissions.length });
+    await this.recordGroup("groups.permissions-updated", group, {
+      scope: "global",
+      count: permissions.length,
+      changes: { permissions: setChangeOf(before.map(permissionText), permissions.map(permissionText)) },
+    });
 
     return this.getDetail(id, actingUser);
   }
@@ -383,7 +408,11 @@ export class GroupsService {
       before,
       after: permissions,
     });
-    await this.recordGroup("groups.permissions-updated", group, { scope: "domain", count: permissions.length });
+    await this.recordGroup("groups.permissions-updated", group, {
+      scope: "domain",
+      count: permissions.length,
+      changes: { permissions: setChangeOf(before.map(permissionText), permissions.map(permissionText)) },
+    });
 
     return this.getDetail(id, actingUser);
   }
@@ -404,7 +433,13 @@ export class GroupsService {
       before: { ownerId: before },
       after: { ownerId: newOwnerId },
     });
-    await this.recordGroup("groups.owner-changed", group, { email: newOwner.email }, newOwnerId);
+    const formerOwner = before ? await this.accounts.findOne({ where: { id: before } }) : null;
+    await this.recordGroup(
+      "groups.owner-changed",
+      group,
+      { email: newOwner.email, changes: { owner: { from: formerOwner?.email ?? before ?? null, to: newOwner.email } } },
+      newOwnerId
+    );
 
     return this.getDetail(id, actingUser);
   }

@@ -612,7 +612,7 @@ describe("RecipientsService", () => {
         action: "recipients.owner-cleared",
         subjectId: "acc-1",
         entity: { type: "recipient", id: 9, label: `j@${FQDN}` },
-        details: { email: "owner@example.test" },
+        details: { email: "owner@example.test", changes: { owner: { from: "owner@example.test", to: null } } },
       });
     });
   });

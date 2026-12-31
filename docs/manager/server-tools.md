@@ -158,6 +158,22 @@ group, a sender) by its name, and a few facts about the change, never content
 or a secret: the fields that changed, a quota, the caps of a delegation, the
 outbound mode, never a password, a key or a relay's credentials.
 
+A line also carries what the action changed, field by field: the value before
+and the value after for an update, the values set for a creation, the values
+taken away for a deletion, and for a set replaced whole (a group's rights) what
+entered and what left. A secret that changed is written as changed, never with
+its value. The helpers live in
+[activity-changes.ts](../../manager-api/src/core/activity/activity-changes.ts):
+`changesOf` compares the state before and after, `createdOf` and `deletedOf`
+write one side, `setChangeOf` compares two sets.
+
+In the table, the event of a line that holds more than its row is a link. It
+opens a side panel ([ActivityDetail.vue](../../manager-ui/app/components/activity/ActivityDetail.vue))
+with the account, the object, the address and the device, then each changed
+field as a diff, the old value in red with a `-` and the new one in green with a
+`+`, then the other facts of the line. A sign-in, with nothing past its row, is
+not a link.
+
 What is journaled, by family:
 
 | Family                | Events                                                                                                                                                                                                                                               |
@@ -176,5 +192,6 @@ A new action is a new name in `ACTIVITY_ACTIONS`
 ([activity-log.service.ts](../../manager-api/src/core/activity/activity-log.service.ts)),
 a short name and a sentence in each language (`activity.action` and
 `activity.event` of the locale files), and an icon family in
-[useActivityLabel.ts](../../manager-ui/app/composables/useActivityLabel.ts). A
+[useActivityLabel.ts](../../manager-ui/app/composables/useActivityLabel.ts). An
+action that changes a stored value writes its `changes` with those helpers. A
 line of an action the interface has not caught up with shows its raw name.

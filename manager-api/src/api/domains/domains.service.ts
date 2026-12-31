@@ -5,6 +5,7 @@ import { statfs } from "fs/promises";
 import { EntityManager, In, Repository } from "typeorm";
 import { ApiError } from "../../core/common/api-error";
 import { resolveSortColumn, type PaginationQuery } from "../../core/common/pagination.validation";
+import { changesOf, createdOf, deletedOf } from "../../core/activity/activity-changes";
 import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { AuditLogService } from "../../core/audit/audit-log.service";
 import { sha512crypt } from "../../core/common/sha512-crypt";
@@ -33,6 +34,15 @@ function assertWindowInOrder(start: string, end: string | null, label: string) {
     });
   }
 }
+
+// What a reader of the journal sees of a domain that came or went.
+const shownDomain = (row: VirtualDomain) => ({
+  domain: row.domain,
+  quota: row.quota,
+  active: row.active,
+  userStartDate: row.userStartDate,
+  userEndDate: row.userEndDate,
+});
 
 @Injectable()
 export class DomainsService {
@@ -178,7 +188,7 @@ export class DomainsService {
     await this.activity.record({
       action: "domains.created",
       entity: { type: "domain", id: saved.id, label: saved.domain },
-      details: { quota: input.quota },
+      details: { quota: input.quota, changes: createdOf(shownDomain(saved)) },
     });
     return { ...saved, dkim };
   }
@@ -219,6 +229,7 @@ export class DomainsService {
         throw new BadRequestException(`Quota ${input.quota} exceeds the ${headroom} bytes still assignable on the mail volume`);
       }
     }
+    const before = { ...current };
     // No `input.domain` branch, and UpdateDomainDto has no such field: an FQDN
     // is the domain's identity. See domains.validation.ts.
     if (input.quota !== undefined) current.quota = String(input.quota);
@@ -234,7 +245,7 @@ export class DomainsService {
     await this.activity.record({
       action: "domains.updated",
       entity: { type: "domain", id, label: current.domain },
-      details: { fields: Object.keys(input) },
+      details: { fields: Object.keys(input), changes: changesOf(before, current, { only: Object.keys(input) }) },
     });
     return saved;
   }
@@ -251,7 +262,11 @@ export class DomainsService {
     });
     await this.repo.remove(target);
     await this.storage.removeDomain(target.domain);
-    await this.activity.record({ action: "domains.deleted", entity: { type: "domain", id, label: target.domain } });
+    await this.activity.record({
+      action: "domains.deleted",
+      entity: { type: "domain", id, label: target.domain },
+      details: { changes: deletedOf(shownDomain(target)) },
+    });
     return { ok: true };
   }
 
@@ -272,6 +287,7 @@ export class DomainsService {
     if (!newOwner) throw new NotFoundException(`Account #${newOwnerId} not found`);
 
     const before = domain.ownerId;
+    const formerOwner = before ? await this.accounts.findOne({ where: { id: before } }) : null;
     domain.ownerId = newOwnerId;
     await this.repo.save(domain);
 
@@ -287,7 +303,7 @@ export class DomainsService {
       action: "domains.owner-changed",
       actorId: actingUser.id,
       entity: { type: "domain", id, label: domain.domain },
-      details: { email: newOwner.email },
+      details: { email: newOwner.email, changes: { owner: { from: formerOwner?.email ?? before ?? null, to: newOwner.email } } },
     });
 
     return domain;

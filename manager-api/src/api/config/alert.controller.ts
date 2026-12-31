@@ -1,3 +1,4 @@
+import { changesOf } from "../../core/activity/activity-changes";
 import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { Body, Controller, Get, Put, UseGuards } from "@nestjs/common";
 import { RootGuard } from "../../core/auth/root.guard";
@@ -24,8 +25,12 @@ export class AlertController {
   @Put()
   @UpdateAlertDocs()
   async update(@Body(new ZodValidationPipe(updateAlertSchema)) body: UpdateAlertDto) {
+    const before = { ...this.settings.get() };
     const view = await this.settings.update(body);
-    await this.activity.record({ action: "config.updated", details: { section: "alert", fields: Object.keys(body) } });
+    await this.activity.record({
+      action: "config.updated",
+      details: { section: "alert", fields: Object.keys(body), changes: changesOf(before, view, { only: Object.keys(body) }) },
+    });
     return { adminAlertEmail: view.adminAlertEmail };
   }
 }

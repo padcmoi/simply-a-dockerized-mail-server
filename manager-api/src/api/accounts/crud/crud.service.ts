@@ -16,6 +16,7 @@ import { MfaService } from "../../../core/auth/mfa/mfa.service";
 import { LoginRiskService } from "../../../core/auth/mfa/login-risk.service";
 import { JwtAuthService } from "../../../core/auth/jwt/jwt.service";
 import type { UpdateAccountDto } from "./crud.validation";
+import { changesOf } from "../../../core/activity/activity-changes";
 import { ActivityLogService } from "../../../core/activity/activity-log.service";
 
 // `group` (enriched post-query, see `enrichWithGroups`) isn't a real column
@@ -257,6 +258,7 @@ export class AccountsService {
   async updateAccount(id: string, input: UpdateAccountDto) {
     const account = await this.accounts.findOne({ where: { id } });
     if (!account) throw new NotFoundException(`Account #${id} not found`);
+    const before: Record<string, unknown> = { email: account.email, enabled: account.enabled === 1 };
     if (input.email !== undefined && input.email !== account.email) {
       const clash = await this.accounts.findOne({ where: { email: input.email, id: Not(id) } });
       if (clash) throw new ConflictException(`Email ${input.email} is already used by another account`);
@@ -283,6 +285,7 @@ export class AccountsService {
     const touchesProfile = profileFields.some((f) => input[f] !== undefined);
     if (touchesProfile) {
       const profile = (await this.profiles.findOne({ where: { accountId: id } })) ?? this.profiles.create({ accountId: id });
+      for (const f of profileFields) before[f] = profile[f] ?? null;
       for (const f of profileFields) {
         if (input[f] !== undefined) profile[f] = input[f] as never;
       }
@@ -301,13 +304,14 @@ export class AccountsService {
       }
       await this.profiles.save(profile);
     }
+    const after = await this.getById(id);
     await this.activity.record({
       action: "accounts.updated",
       subjectId: id,
       entity: { type: "account", id, label: account.email },
-      details: { fields: Object.keys(input) },
+      details: { fields: Object.keys(input), changes: changesOf(before, after, { only: Object.keys(input) }) },
     });
-    return this.getById(id);
+    return after;
   }
 
   // Account overview (the intermediate dashboard page): the account itself plus
@@ -474,7 +478,7 @@ export class AccountsService {
       action: "recipients.owner-assigned",
       subjectId: accountId,
       entity: { type: "recipient", id: recipientId, label: recipient.email },
-      details: { email: account.email },
+      details: { email: account.email, changes: { owner: { from: null, to: account.email } } },
     });
     return saved;
   }
@@ -485,11 +489,12 @@ export class AccountsService {
     recipient.ownerId = null;
     const saved = await this.virtualUsers.save(recipient);
     const account = await this.accounts.findOne({ where: { id: accountId } });
+    const formerEmail = account?.email ?? null;
     await this.activity.record({
       action: "recipients.owner-cleared",
       subjectId: accountId,
       entity: { type: "recipient", id: recipientId, label: recipient.email },
-      details: { email: account?.email ?? null },
+      details: { email: formerEmail, changes: { owner: { from: formerEmail, to: null } } },
     });
     return saved;
   }
@@ -509,7 +514,7 @@ export class AccountsService {
       action: "aliases.owner-assigned",
       subjectId: accountId,
       entity: { type: "alias", id: aliasId, label: alias.source },
-      details: { email: account.email },
+      details: { email: account.email, changes: { owner: { from: null, to: account.email } } },
     });
     return saved;
   }
@@ -520,11 +525,12 @@ export class AccountsService {
     alias.ownerId = null;
     const saved = await this.aliases.save(alias);
     const account = await this.accounts.findOne({ where: { id: accountId } });
+    const formerEmail = account?.email ?? null;
     await this.activity.record({
       action: "aliases.owner-cleared",
       subjectId: accountId,
       entity: { type: "alias", id: aliasId, label: alias.source },
-      details: { email: account?.email ?? null },
+      details: { email: formerEmail, changes: { owner: { from: formerEmail, to: null } } },
     });
     return saved;
   }

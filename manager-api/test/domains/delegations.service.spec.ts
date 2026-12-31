@@ -164,7 +164,13 @@ describe("DelegationsService", () => {
         action: "delegations.granted",
         subjectId: "acc",
         entity: expect.objectContaining({ type: "domain", label: FQDN }),
-        details: { email: "acc@x.io", maxRecipients: 5, maxAliases: 7, quotaMb: 100 },
+        details: {
+          email: "acc@x.io",
+          maxRecipients: 5,
+          maxAliases: 7,
+          quotaMb: 100,
+          changes: { maxRecipients: { from: null, to: 5 }, maxAliases: { from: null, to: 7 }, quotaMb: { from: null, to: 100 } },
+        },
       });
     });
 
@@ -191,7 +197,13 @@ describe("DelegationsService", () => {
       expect(activity.record).toHaveBeenCalledWith({
         action: "delegations.invited",
         entity: expect.objectContaining({ type: "domain", label: FQDN }),
-        details: { email: "new@x.io", maxRecipients: 5, maxAliases: 7, quotaMb: 100 },
+        details: {
+          email: "new@x.io",
+          maxRecipients: 5,
+          maxAliases: 7,
+          quotaMb: 100,
+          changes: { maxRecipients: { from: null, to: 5 }, maxAliases: { from: null, to: 7 }, quotaMb: { from: null, to: 100 } },
+        },
       });
     });
   });

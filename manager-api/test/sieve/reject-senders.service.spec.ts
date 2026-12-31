@@ -56,6 +56,7 @@ describe("RejectSendersService", () => {
       expect(activity.record).toHaveBeenCalledWith({
         action: "reject-senders.created",
         entity: { type: "reject-sender", id: 1, label: "a@b.com" },
+        details: { changes: { sender: { from: null, to: "a@b.com" }, enabled: { from: null, to: true } } },
       });
     });
   });
@@ -73,7 +74,7 @@ describe("RejectSendersService", () => {
       expect(activity.record).toHaveBeenCalledWith({
         action: "reject-senders.updated",
         entity: { type: "reject-sender", id: 1, label: "a@b.com" },
-        details: { enabled: true },
+        details: { enabled: true, changes: { enabled: { from: false, to: true } } },
       });
     });
   });
@@ -93,6 +94,7 @@ describe("RejectSendersService", () => {
       expect(activity.record).toHaveBeenCalledWith({
         action: "reject-senders.deleted",
         entity: { type: "reject-sender", id: 1, label: "a@b.com" },
+        details: { changes: { sender: { from: "a@b.com", to: null }, enabled: { from: false, to: null } } },
       });
     });
   });

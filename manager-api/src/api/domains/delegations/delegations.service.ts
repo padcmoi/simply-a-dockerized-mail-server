@@ -2,6 +2,7 @@ import { HttpStatus, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { randomBytes } from "crypto";
 import { IsNull, MoreThan, Repository } from "typeorm";
+import { changesOf, createdOf, deletedOf } from "../../../core/activity/activity-changes";
 import { ActivityLogService } from "../../../core/activity/activity-log.service";
 import { ApiError } from "../../../core/common/api-error";
 import { Account } from "../../../core/entities/account.entity";
@@ -228,7 +229,7 @@ export class DelegationsService {
         action: "delegations.granted",
         subjectId: account.id,
         entity: { type: "domain", id: domain.id, label: domain.domain },
-        details: { email: account.email, ...this.capsOf(input) },
+        details: { email: account.email, ...this.capsOf(input), changes: createdOf(this.capsOf(input)) },
       });
       return { mode: "granted" as const, email: account.email };
     }
@@ -265,7 +266,7 @@ export class DelegationsService {
     await this.activity.record({
       action: "delegations.invited",
       entity: { type: "domain", id: domain.id, label: domain.domain },
-      details: { email: input.email, ...this.capsOf(input) },
+      details: { email: input.email, ...this.capsOf(input), changes: createdOf(this.capsOf(input)) },
     });
     return { mode: "invited" as const, email: input.email };
   }
@@ -297,7 +298,7 @@ export class DelegationsService {
     await this.activity.record({
       action: "delegations.link-created",
       entity: { type: "domain", id: domain.id, label: domain.domain },
-      details: { note: caps.note ?? null, ...this.capsOf(caps) },
+      details: { note: caps.note ?? null, ...this.capsOf(caps), changes: createdOf(this.capsOf(caps)) },
     });
     return { token, link: this.inviteLink(baseUrl, token) };
   }
@@ -309,6 +310,13 @@ export class DelegationsService {
     const inv = await this.invitations.findOne({ where: { id: invitationId, delegationDomainId: domainId } });
     if (!inv || !stillPending(inv)) throw new NotFoundException(`Invitation #${invitationId} not found on domain #${domainId}`);
     await this.assertGrantFits(domain, null, input.quotaMb, invitationId);
+    const before = {
+      maxRecipients: inv.delegationMaxRecipients,
+      maxAliases: inv.delegationMaxAliases,
+      quotaMb: inv.delegationQuotaMb,
+      expiresAt: inv.expiresAt,
+      note: inv.note ?? null,
+    };
     inv.delegationMaxRecipients = input.maxRecipients;
     inv.delegationMaxAliases = input.maxAliases;
     inv.delegationQuotaMb = input.quotaMb;
@@ -318,7 +326,12 @@ export class DelegationsService {
     await this.activity.record({
       action: "delegations.invitation-updated",
       entity: { type: "domain", id: domain.id, label: domain.domain },
-      details: { email: inv.email, note: inv.note ?? null, ...this.capsOf(input) },
+      details: {
+        email: inv.email,
+        note: inv.note ?? null,
+        ...this.capsOf(input),
+        changes: changesOf(before, { ...this.capsOf(input), expiresAt: inv.expiresAt, note: inv.note ?? null }),
+      },
     });
     return { ok: true };
   }
@@ -360,6 +373,7 @@ export class DelegationsService {
     const existing = await this.delegations.findOne({ where: { accountId, domainId } });
     if (!existing) throw new NotFoundException(`No delegation for account ${accountId} on domain #${domainId}`);
     await this.assertGrantFits(domain, accountId, caps.quotaMb);
+    const before = { maxRecipients: existing.maxRecipients, maxAliases: existing.maxAliases, quotaMb: existing.quotaMb };
     existing.maxRecipients = caps.maxRecipients;
     existing.maxAliases = caps.maxAliases;
     existing.quotaMb = caps.quotaMb;
@@ -369,7 +383,7 @@ export class DelegationsService {
       action: "delegations.updated",
       subjectId: accountId,
       entity: { type: "domain", id: domain.id, label: domain.domain },
-      details: { email: account?.email ?? null, ...this.capsOf(caps) },
+      details: { email: account?.email ?? null, ...this.capsOf(caps), changes: changesOf(before, this.capsOf(caps)) },
     });
     return saved;
   }
@@ -386,7 +400,10 @@ export class DelegationsService {
       action: "delegations.revoked",
       subjectId: accountId,
       entity: { type: "domain", id: domainId, label: domain?.domain ?? null },
-      details: { email: account?.email ?? null },
+      details: {
+        email: account?.email ?? null,
+        changes: deletedOf({ maxRecipients: existing.maxRecipients, maxAliases: existing.maxAliases, quotaMb: existing.quotaMb }),
+      },
     });
     return { ok: true };
   }

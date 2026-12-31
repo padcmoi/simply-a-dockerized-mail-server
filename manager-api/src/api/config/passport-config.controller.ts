@@ -1,3 +1,4 @@
+import { changesOf } from "../../core/activity/activity-changes";
 import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, Put, UseGuards } from "@nestjs/common";
 import { findProvider } from "../../core/auth/passport/passport-providers";
@@ -46,9 +47,14 @@ export class PassportConfigController {
   @Put()
   @UpdatePassportConfigDocs()
   async update(@Body(new ZodValidationPipe(updatePassportConfigSchema)) body: UpdatePassportConfigDto) {
+    const before = this.get();
     await this.settings.update(body);
-    await this.activity.record({ action: "config.updated", details: { section: "passport", fields: Object.keys(body) } });
-    return this.get();
+    const after = this.get();
+    await this.activity.record({
+      action: "config.updated",
+      details: { section: "passport", fields: Object.keys(body), changes: changesOf(before, after, { only: Object.keys(body) }) },
+    });
+    return after;
   }
 
   // Credentials go in, nothing comes back out: the answer is the same shape as
@@ -67,7 +73,10 @@ export class PassportConfigController {
       // request problem rather than a server one.
       throw new BadRequestException((err as Error).message);
     }
-    await this.activity.record({ action: "config.passport-provider-saved", details: { provider } });
+    await this.activity.record({
+      action: "config.passport-provider-saved",
+      details: { provider, changes: changesOf(null, body, { secret: ["clientSecret"] }) },
+    });
     return this.get();
   }
 

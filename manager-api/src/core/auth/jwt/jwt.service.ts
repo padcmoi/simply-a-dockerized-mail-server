@@ -21,6 +21,7 @@ import { MfaMethod } from "../mfa/mfa-challenge.store";
 import { MfaLoginService } from "../mfa/mfa-login.service";
 import { MfaService } from "../mfa/mfa.service";
 import { ChangeMyPasswordDto, UpdateProfileDto } from "./jwt.validation";
+import { changesOf } from "../../activity/activity-changes";
 import { ActivityLogService, type ActivityAction } from "../../activity/activity-log.service";
 
 // Columns the session-history list may sort by, mapped to their real SQL
@@ -453,6 +454,7 @@ export class JwtAuthService {
     }
 
     const profile = (await this.profiles.findOne({ where: { accountId } })) ?? this.profiles.create({ accountId });
+    const before = { ...profile };
     if (input.firstName !== undefined) profile.firstName = input.firstName;
     if (input.lastName !== undefined) profile.lastName = input.lastName;
     if (input.gender !== undefined) profile.gender = input.gender;
@@ -482,7 +484,13 @@ export class JwtAuthService {
     const fields = (Object.keys(input) as (keyof UpdateProfileDto)[]).filter(
       (key) => key !== "email" && input[key] !== undefined
     );
-    if (fields.length) await this.activity.record({ action: "profile.updated", actorId: accountId, details: { fields } });
+    if (fields.length) {
+      await this.activity.record({
+        action: "profile.updated",
+        actorId: accountId,
+        details: { fields, changes: changesOf(before, profile, { only: fields }) },
+      });
+    }
 
     return this.toProfile(account);
   }

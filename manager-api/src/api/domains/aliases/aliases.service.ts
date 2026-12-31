@@ -7,6 +7,7 @@ import { Account } from "../../../core/entities/account.entity";
 import { VirtualAlias } from "../../../core/entities/virtual-alias.entity";
 import { VirtualDomain } from "../../../core/entities/virtual-domain.entity";
 import { CreateAliasDto, UpdateAliasDto } from "./aliases.validation";
+import { changesOf, createdOf, deletedOf } from "../../../core/activity/activity-changes";
 import { ActivityLogService } from "../../../core/activity/activity-log.service";
 
 // postmaster@<domain> is provisioned automatically per domain and is never a
@@ -54,6 +55,14 @@ const ALIAS_SEARCH_EXPRESSIONS: Record<(typeof ALIASES_SEARCHABLE_COLUMNS)[numbe
   ownerEmail: "o.email LIKE :search",
 };
 
+// What a reader of the journal sees of an alias that came or went.
+const shownAlias = (row: VirtualAlias) => ({
+  source: row.source,
+  destination: row.destination,
+  userStartDate: row.userStartDate,
+  userEndDate: row.userEndDate,
+});
+
 @Injectable()
 export class AliasesService {
   constructor(
@@ -100,7 +109,7 @@ export class AliasesService {
       action: "aliases.owner-assigned",
       subjectId: ownerId,
       entity: { type: "alias", id, label: alias.source },
-      details: { email: account.email },
+      details: { email: account.email, changes: { owner: { from: null, to: account.email } } },
     });
     return saved;
   }
@@ -112,11 +121,12 @@ export class AliasesService {
     alias.ownerId = null;
     const saved = await this.aliases.save(alias);
     const formerOwner = formerOwnerId ? await this.accounts.findOne({ where: { id: formerOwnerId } }) : null;
+    const formerEmail = formerOwner?.email ?? null;
     await this.activity.record({
       action: "aliases.owner-cleared",
       subjectId: formerOwnerId ?? undefined,
       entity: { type: "alias", id, label: alias.source },
-      details: { email: formerOwner?.email ?? null },
+      details: { email: formerEmail, changes: { owner: { from: formerEmail, to: null } } },
     });
     return saved;
   }
@@ -204,7 +214,7 @@ export class AliasesService {
     await this.activity.record({
       action: "aliases.created",
       entity: { type: "alias", id: saved.id, label: source },
-      details: { destination: input.destination },
+      details: { destination: input.destination, changes: createdOf(shownAlias(saved)) },
     });
     return saved;
   }
@@ -214,6 +224,7 @@ export class AliasesService {
   // renamed within its own (see aliases.validation.ts).
   async update(id: number, input: UpdateAliasDto, domain: string) {
     const current = await this.get(id, domain);
+    const before = { ...current };
     if (input.localPart !== undefined) {
       const source = `${input.localPart}@${domain}`;
       await this.assertSourceFree(source, id);
@@ -231,7 +242,10 @@ export class AliasesService {
     await this.activity.record({
       action: "aliases.updated",
       entity: { type: "alias", id, label: current.source },
-      details: { fields: Object.keys(input).filter((key) => input[key as keyof UpdateAliasDto] !== undefined) },
+      details: {
+        fields: Object.keys(input).filter((key) => input[key as keyof UpdateAliasDto] !== undefined),
+        changes: changesOf(before, current, { only: Object.keys(input).map((key) => (key === "localPart" ? "source" : key)) }),
+      },
     });
     return saved;
   }
@@ -239,7 +253,11 @@ export class AliasesService {
   async remove(id: number, domain: string) {
     const current = await this.get(id, domain);
     await this.aliases.remove(current);
-    await this.activity.record({ action: "aliases.deleted", entity: { type: "alias", id, label: current.source } });
+    await this.activity.record({
+      action: "aliases.deleted",
+      entity: { type: "alias", id, label: current.source },
+      details: { changes: deletedOf(shownAlias(current)) },
+    });
     return { ok: true };
   }
 }

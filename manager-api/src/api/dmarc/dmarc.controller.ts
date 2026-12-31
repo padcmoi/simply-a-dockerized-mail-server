@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { changesOf } from "../../core/activity/activity-changes";
 import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { ZodValidationPipe } from "../../core/common/zod.pipe";
 import { GlobalPermissionGuard } from "../../core/custom-permission-guard/global-permission.guard";
@@ -158,11 +159,12 @@ export class DmarcController {
   @RequireGlobalPermissions(MANAGE)
   @DmarcUpdateSettingsDocs()
   async updateSettings(@Body(new ZodValidationPipe(dmarcSettingsSchema)) body: DmarcSettingsDto) {
+    const before = await this.dmarc.getSettings();
     const settings = await this.dmarc.updateSettings(body);
     await this.activity.record({
       action: "dmarc.settings-updated",
       entity: { type: "service", label: "dmarc" },
-      details: { ...settings },
+      details: { ...settings, changes: changesOf(before, settings) },
     });
     return settings;
   }

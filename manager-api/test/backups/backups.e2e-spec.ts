@@ -154,7 +154,24 @@ describe("BackupsController (e2e: root only + behavior)", () => {
       const res = await api().put(`${base}/config`).set("Authorization", root()).send(config).expect(200);
       expect(configSvc.request).toHaveBeenCalledWith(config);
       expect(res.body.pending).toBe(true);
-      expect(activity.record).toHaveBeenCalledWith({ action: "backup.config-requested", details: config });
+      expect(activity.record).toHaveBeenCalledWith({ action: "backup.config-requested", details: { ...config, changes: {} } });
+    });
+
+    it("PUT config journals what it moved, the old value against the new one", async () => {
+      await api()
+        .put(`${base}/config`)
+        .set("Authorization", root())
+        .send({ ...config, time: "23:00", keepDays: 14 })
+        .expect(200);
+      expect(activity.record).toHaveBeenCalledWith({
+        action: "backup.config-requested",
+        details: {
+          ...config,
+          time: "23:00",
+          keepDays: 14,
+          changes: { time: { from: "03:15", to: "23:00" }, keepDays: { from: 7, to: 14 } },
+        },
+      });
     });
 
     it("PUT config accepts an empty off-site destination", async () => {
@@ -205,7 +222,18 @@ describe("BackupsController (e2e: root only + behavior)", () => {
       const res = await api().post(`${base}/config`).set("Authorization", root()).send(config).expect(201);
       expect(configSvc.install).toHaveBeenCalledWith(config);
       expect(res.body.pending).toBe(true);
-      expect(activity.record).toHaveBeenCalledWith({ action: "backup.install-requested", details: config });
+      expect(activity.record).toHaveBeenCalledWith({
+        action: "backup.install-requested",
+        details: {
+          ...config,
+          changes: {
+            time: { from: null, to: config.time },
+            keepDays: { from: null, to: config.keepDays },
+            offsite: { from: null, to: config.offsite },
+            offsiteDeleteLocal: { from: null, to: config.offsiteDeleteLocal },
+          },
+        },
+      });
     });
 
     it("POST config 400 for an invalid time, nothing asked", async () => {

@@ -1,3 +1,4 @@
+import { changesOf } from "../../core/activity/activity-changes";
 import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { Body, Controller, Get, HttpStatus, Post, Put, Req, UseGuards } from "@nestjs/common";
 import { randomInt } from "crypto";
@@ -48,8 +49,10 @@ export class MailConfigController {
   @Put()
   @SaveMailConfigDocs()
   async update(@Body(new ZodValidationPipe(saveMailConfigSchema)) body: SaveMailConfigDto) {
+    const before = (await this.settings.list()).configs.find((config) => config.provider === body.provider) ?? null;
     const view = await this.settings.save(body);
-    await this.activity.record({ action: "config.updated", details: { section: "mail", fields: Object.keys(body) } });
+    const changes = changesOf(before, { ...view, password: body.password }, { only: Object.keys(body), secret: ["password"] });
+    await this.activity.record({ action: "config.updated", details: { section: "mail", fields: Object.keys(body), changes } });
     return view;
   }
 

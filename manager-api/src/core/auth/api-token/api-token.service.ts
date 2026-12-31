@@ -8,6 +8,7 @@ import { KEY_PREFIX, normalizeIp, parseApiKey } from "./api-token.request";
 import { parseScopes, refuseScopesBeyondAccount, serialiseScopes, type TokenScopes } from "./api-token.scopes";
 import { CustomPermissionGuardService } from "../../custom-permission-guard/custom-permission-guard.service";
 import type { CreateApiTokenDto, UpdateApiTokenDto } from "./api-token.validation";
+import { changesOf } from "../../activity/activity-changes";
 import { ActivityLogService } from "../../activity/activity-log.service";
 
 const MAX_FAILED = 5;
@@ -115,6 +116,7 @@ export class ApiTokenService {
     const token = await this.repo.findOne({ where: { id, accountId } });
     if (!token) throw new NotFoundException("Token not found");
     await this.assertScopesWithinAccount(accountId, isRoot, input.scopes);
+    const before = this.toSafe({ ...token });
     if (input.name !== undefined) token.name = input.name;
     if (input.allowedIps !== undefined) {
       token.allowedIps = input.allowedIps?.length ? JSON.stringify(input.allowedIps) : null;
@@ -131,7 +133,7 @@ export class ApiTokenService {
       action: "api-tokens.updated",
       actorId: accountId,
       entity: { type: "api-token", id: token.id, label: token.name },
-      details: { fields: Object.keys(input) },
+      details: { fields: Object.keys(input), changes: changesOf(before, this.toSafe(token), { only: Object.keys(input) }) },
     });
     return this.toSafe(token);
   }

@@ -304,7 +304,11 @@ describe("AliasesService", () => {
       svc = new AliasesService(aliases, domains, accounts, activity);
       aliases.findOne.mockResolvedValueOnce({ id: 5, source: "k@example.test", domain: "example.test" });
       await svc.update(5, { destination: "n@b.com", userStartDate: undefined }, "example.test");
-      expect(activity.record).toHaveBeenCalledWith(expect.objectContaining({ details: { fields: ["destination"] } }));
+      expect(activity.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          details: { fields: ["destination"], changes: { destination: { from: null, to: "n@b.com" } } },
+        })
+      );
     });
 
     it("throws an ApiError(NOT_FOUND) when the alias does not exist", async () => {

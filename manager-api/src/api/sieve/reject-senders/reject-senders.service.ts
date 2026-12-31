@@ -1,3 +1,4 @@
+import { changesOf, createdOf, deletedOf } from "../../../core/activity/activity-changes";
 import { ActivityLogService } from "../../../core/activity/activity-log.service";
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -40,6 +41,7 @@ export class RejectSendersService {
     await this.activity.record({
       action: "reject-senders.created",
       entity: { type: "reject-sender", id: saved.id, label: sender },
+      details: { changes: createdOf({ sender, enabled: true }) },
     });
     return saved;
   }
@@ -47,12 +49,13 @@ export class RejectSendersService {
   async toggle(id: number, enabled: boolean) {
     const current = await this.repo.findOne({ where: { id } });
     if (!current) throw new NotFoundException();
+    const was = current.enabled === 1;
     current.enabled = enabled ? 1 : 0;
     const saved = await this.repo.save(current);
     await this.activity.record({
       action: "reject-senders.updated",
       entity: { type: "reject-sender", id, label: current.sender },
-      details: { enabled },
+      details: { enabled, changes: changesOf({ enabled: was }, { enabled }) },
     });
     return saved;
   }
@@ -64,6 +67,7 @@ export class RejectSendersService {
     await this.activity.record({
       action: "reject-senders.deleted",
       entity: { type: "reject-sender", id, label: current.sender },
+      details: { changes: deletedOf({ sender: current.sender, enabled: current.enabled === 1 }) },
     });
     return { ok: true };
   }

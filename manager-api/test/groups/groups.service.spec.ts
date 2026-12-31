@@ -234,7 +234,7 @@ describe("GroupsService", () => {
         action: "groups.created",
         subjectId: undefined,
         entity: { type: "group", id: "new-group-id", label: "New" },
-        details: null,
+        details: { changes: { name: { from: null, to: "New" }, isDefault: { from: null, to: false } } },
       });
     });
 

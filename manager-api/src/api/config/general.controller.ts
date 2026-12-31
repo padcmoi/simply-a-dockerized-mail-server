@@ -1,3 +1,4 @@
+import { changesOf } from "../../core/activity/activity-changes";
 import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { Body, Controller, Get, Put, UseGuards } from "@nestjs/common";
 import { RootGuard } from "../../core/auth/root.guard";
@@ -31,8 +32,12 @@ export class GeneralController {
   @Put()
   @UpdateGeneralDocs()
   async update(@Body(new ZodValidationPipe(updateGeneralSchema)) body: UpdateGeneralDto) {
+    const before = { ...this.settings.get() };
     const view = await this.settings.update(body);
-    await this.activity.record({ action: "config.updated", details: { section: "general", fields: Object.keys(body) } });
+    await this.activity.record({
+      action: "config.updated",
+      details: { section: "general", fields: Object.keys(body), changes: changesOf(before, view, { only: Object.keys(body) }) },
+    });
     return { managerUrl: view.managerUrl };
   }
 }

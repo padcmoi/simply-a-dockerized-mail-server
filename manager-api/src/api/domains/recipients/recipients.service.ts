@@ -12,6 +12,7 @@ import { VirtualUser } from "../../../core/entities/virtual-user.entity";
 import { MailStorageService } from "../../../core/mail-storage/mail-storage.service";
 import { DelegationsService } from "../delegations/delegations.service";
 import { CreateRecipientDto, UpdateRecipientDto } from "./recipients.validation";
+import { changesOf, createdOf, deletedOf } from "../../../core/activity/activity-changes";
 import { ActivityLogService } from "../../../core/activity/activity-log.service";
 import { AutorouteService } from "../../../core/autoroute/autoroute.service";
 
@@ -86,6 +87,15 @@ const RECIPIENT_SEARCH_EXPRESSIONS: Record<(typeof RECIPIENTS_SEARCHABLE_COLUMNS
 // what postfix stores as `virtual_users.email` is the recipient address of
 // inbound mail. This service is the public surface; the entity name stays
 // `VirtualUser` so the entity-to-table mapping reads cleanly.
+// What a reader of the journal sees of a mailbox that came or went, never its password.
+const shownRecipient = (row: VirtualUser) => ({
+  email: row.email,
+  quota: row.quota,
+  active: row.active,
+  userStartDate: row.userStartDate,
+  userEndDate: row.userEndDate,
+});
+
 @Injectable()
 export class RecipientsService {
   constructor(
@@ -121,7 +131,7 @@ export class RecipientsService {
       action: "recipients.owner-assigned",
       subjectId: ownerId,
       entity: { type: "recipient", id, label: recipient.email },
-      details: { email: account.email },
+      details: { email: account.email, changes: { owner: { from: null, to: account.email } } },
     });
     return saved;
   }
@@ -132,11 +142,12 @@ export class RecipientsService {
     const formerOwnerId = recipient.ownerId;
     recipient.ownerId = null;
     const saved = await this.recipients.save(recipient);
+    const formerEmail = await this.resolveOwnerEmail(formerOwnerId);
     await this.activity.record({
       action: "recipients.owner-cleared",
       subjectId: formerOwnerId ?? undefined,
       entity: { type: "recipient", id, label: recipient.email },
-      details: { email: await this.resolveOwnerEmail(formerOwnerId) },
+      details: { email: formerEmail, changes: { owner: { from: formerEmail, to: null } } },
     });
     return saved;
   }
@@ -386,7 +397,7 @@ export class RecipientsService {
     await this.activity.record({
       action: "recipients.created",
       entity: { type: "recipient", id: saved.id, label: email },
-      details: { quota: input.quota },
+      details: { quota: input.quota, changes: createdOf(shownRecipient(saved)) },
     });
     return saved;
   }
@@ -401,6 +412,7 @@ export class RecipientsService {
       const { code, message } = RESERVED_ERRORS[reserved].immutable;
       throw new ApiError(HttpStatus.FORBIDDEN, code, message);
     }
+    const before = { ...current };
     if (input.password) current.password = await sha512crypt(input.password);
     if (input.quota !== undefined) {
       await this.assertQuotaCoversUsage(current.email, input.quota);
@@ -420,7 +432,10 @@ export class RecipientsService {
     await this.activity.record({
       action: "recipients.updated",
       entity: { type: "recipient", id, label: current.email },
-      details: { fields: Object.keys(input) },
+      details: {
+        fields: Object.keys(input),
+        changes: changesOf(before, current, { only: Object.keys(input), secret: ["password"] }),
+      },
     });
     return saved;
   }
@@ -450,7 +465,11 @@ export class RecipientsService {
     await this.recipientQuotas.delete({ email: current.email });
     await this.recipients.remove(current);
     await this.storage.removeRecipient(current.maildir, current.email);
-    await this.activity.record({ action: "recipients.deleted", entity: { type: "recipient", id, label: current.email } });
+    await this.activity.record({
+      action: "recipients.deleted",
+      entity: { type: "recipient", id, label: current.email },
+      details: { changes: deletedOf(shownRecipient(current)) },
+    });
     return { ok: true };
   }
 }

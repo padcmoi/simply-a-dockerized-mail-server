@@ -1,3 +1,4 @@
+import { changesOf } from "../../core/activity/activity-changes";
 import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { Body, Controller, Get, Put, UseGuards } from "@nestjs/common";
 import { RootGuard } from "../../core/auth/root.guard";
@@ -24,8 +25,16 @@ export class LoginRiskController {
   @Put()
   @UpdateLoginRiskDocs()
   async update(@Body(new ZodValidationPipe(updateLoginRiskSchema)) body: UpdateLoginRiskDto) {
+    const before = { ...this.settings.get() };
     await this.settings.update(body);
-    await this.activity.record({ action: "config.updated", details: { section: "login-risk", fields: Object.keys(body) } });
+    await this.activity.record({
+      action: "config.updated",
+      details: {
+        section: "login-risk",
+        fields: Object.keys(body),
+        changes: changesOf(before, this.settings.get(), { only: Object.keys(body) }),
+      },
+    });
     return this.view();
   }
 

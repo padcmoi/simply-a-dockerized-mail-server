@@ -643,6 +643,7 @@ export class TicketsService {
     if (!isAuthorClosing && !(await this.isSupport(caller))) {
       throw new ForbiddenException("You may only close a ticket you opened");
     }
+    const previousStatus = ticket.status;
     ticket.status = status;
     const saved = await this.tickets.save(ticket);
     await this.notify(saved, "ticket-status", caller.userId, { status });
@@ -650,7 +651,7 @@ export class TicketsService {
       action: "tickets.status-changed",
       actorId: caller.userId,
       entity: { type: "ticket", id: saved.id, label: saved.subject },
-      details: { status },
+      details: { status, changes: { status: { from: previousStatus, to: status } } },
     });
     return saved;
   }

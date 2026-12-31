@@ -1,3 +1,4 @@
+import { changesOf } from "../../core/activity/activity-changes";
 import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { Body, Controller, Get, Put, UseGuards } from "@nestjs/common";
 import { RootGuard } from "../../core/auth/root.guard";
@@ -28,8 +29,16 @@ export class SupervisionRetentionController {
   @Put()
   @UpdateSupervisionRetentionDocs()
   async update(@Body(new ZodValidationPipe(updateSupervisionRetentionSchema)) body: UpdateSupervisionRetentionDto) {
+    const before = { ...this.settings.get() };
     const view = await this.settings.update(body);
-    await this.activity.record({ action: "config.updated", details: { section: "supervision", fields: Object.keys(body) } });
+    await this.activity.record({
+      action: "config.updated",
+      details: {
+        section: "supervision",
+        fields: Object.keys(body),
+        changes: changesOf(before, view, { only: Object.keys(body) }),
+      },
+    });
     return view;
   }
 }

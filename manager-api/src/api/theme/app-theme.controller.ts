@@ -1,3 +1,4 @@
+import { changesOf } from "../../core/activity/activity-changes";
 import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { Body, Controller, Get, Put, UseGuards } from "@nestjs/common";
 import { Public } from "../../core/auth/auth.decorator";
@@ -32,8 +33,12 @@ export class AppThemeController {
   @Put()
   @UpdateAppThemeDocs()
   async update(@Body(new ZodValidationPipe(updateThemeSchema)) body: UpdateThemeDto) {
+    const before = await this.theme.readApp();
     const view = await this.theme.saveApp(body);
-    await this.activity.record({ action: "config.updated", details: { section: "theme", fields: Object.keys(body) } });
+    await this.activity.record({
+      action: "config.updated",
+      details: { section: "theme", fields: Object.keys(body), changes: changesOf(before, view) },
+    });
     return view;
   }
 }

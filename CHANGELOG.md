@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - 2026-12-31
+
+### Fixed
+
+- fix(api): each line of the activity journal holds what its action changed, field by field, the value before and after for an update, the values set for a creation and taken away for a deletion, what entered and left a set of rights, and a secret only as changed, never its value (31-12-2026)
+
 ## [2.2.1] - 2026-12-30
 
 ### Fixed

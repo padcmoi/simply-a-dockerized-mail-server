@@ -1,3 +1,4 @@
+import { changesOf } from "../../core/activity/activity-changes";
 import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { Body, Controller, Delete, Get, Patch, Query, UseGuards } from "@nestjs/common";
 import { paginationQuerySchema, type PaginationQuery } from "../../core/common/pagination.validation";
@@ -51,11 +52,12 @@ export class RspamdController {
   @SaveActionsDocs()
   @Patch("actions")
   async saveActions(@Body(new ZodValidationPipe(saveRspamdActionsSchema)) body: SaveRspamdActionsDto) {
+    const before = await this.rspamd.getActions().catch(() => null);
     const result = await this.rspamd.saveActions(body);
     await this.activity.record({
       action: "rspamd.actions-updated",
       entity: { type: "service", label: "rspamd" },
-      details: { ...body },
+      details: { ...body, changes: changesOf(before, body) },
     });
     return result;
   }
@@ -69,8 +71,14 @@ export class RspamdController {
   @ResetActionsDocs()
   @Delete("actions")
   async resetActions() {
+    const before = await this.rspamd.getActions().catch(() => null);
     const result = await this.rspamd.resetActions();
-    await this.activity.record({ action: "rspamd.actions-reset", entity: { type: "service", label: "rspamd" } });
+    const after = await this.rspamd.getActions().catch(() => null);
+    await this.activity.record({
+      action: "rspamd.actions-reset",
+      entity: { type: "service", label: "rspamd" },
+      details: after ? { changes: changesOf(before, after) } : null,
+    });
     return result;
   }
 }

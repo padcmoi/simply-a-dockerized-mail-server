@@ -1,3 +1,4 @@
+import { changesOf } from "../../core/activity/activity-changes";
 import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { Body, Controller, Get, Put, Req } from "@nestjs/common";
 import type { Request } from "express";
@@ -29,8 +30,9 @@ export class AccountThemeController {
   @Put()
   @UpdateAccountThemeDocs()
   async update(@Req() req: AuthedRequest, @Body(new ZodValidationPipe(updateThemeSchema)) body: UpdateThemeDto) {
+    const before = await this.theme.readAccount(req.user.id);
     const view = await this.theme.saveAccount(req.user.id, body);
-    await this.activity.record({ action: "profile.updated", details: { fields: ["theme"] } });
+    await this.activity.record({ action: "profile.updated", details: { fields: ["theme"], changes: changesOf(before, view) } });
     return view;
   }
 }

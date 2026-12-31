@@ -268,7 +268,10 @@ describe("DomainsService", () => {
       expect(m.activity.record).toHaveBeenCalledWith({
         action: "domains.created",
         entity: { type: "domain", id: 9, label: "new.com" },
-        details: { quota: 10485760 },
+        details: {
+          quota: 10485760,
+          changes: expect.objectContaining({ domain: { from: null, to: "new.com" }, quota: { from: null, to: "10485760" } }),
+        },
       });
     });
 
@@ -362,7 +365,7 @@ describe("DomainsService", () => {
       expect(m.activity.record).toHaveBeenCalledWith({
         action: "domains.updated",
         entity: { type: "domain", id: 5, label: "d.com" },
-        details: { fields: ["quota"] },
+        details: { fields: ["quota"], changes: { quota: { from: "1000", to: "5000" } } },
       });
     });
 
@@ -406,6 +409,7 @@ describe("DomainsService", () => {
       expect(m.activity.record).toHaveBeenCalledWith({
         action: "domains.deleted",
         entity: { type: "domain", id: 5, label: "d.com" },
+        details: { changes: { domain: { from: "d.com", to: null } } },
       });
     });
 
@@ -451,7 +455,7 @@ describe("DomainsService", () => {
         action: "domains.owner-changed",
         actorId: "actor",
         entity: { type: "domain", id: 5, label: "d.com" },
-        details: { email: "new@owner.test" },
+        details: { email: "new@owner.test", changes: { owner: { from: "old", to: "new@owner.test" } } },
       });
     });
   });

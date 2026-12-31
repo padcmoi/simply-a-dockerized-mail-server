@@ -11,6 +11,7 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
+import { changesOf, createdOf } from "../../core/activity/activity-changes";
 import { ActivityLogService } from "../../core/activity/activity-log.service";
 import { RootGuard } from "../../core/auth/root.guard";
 import { BackupConfigService } from "../../core/backups/backup-config.service";
@@ -103,9 +104,15 @@ export class BackupsController {
   @InstallBackupDocs()
   async install(@Body(new ZodValidationPipe(backupConfigSchema)) body: BackupConfigDto) {
     const state = await this.config.install(body);
+    const asked = {
+      time: body.time,
+      keepDays: body.keepDays,
+      offsite: body.offsite,
+      offsiteDeleteLocal: body.offsiteDeleteLocal,
+    };
     await this.activity.record({
       action: "backup.install-requested",
-      details: { time: body.time, keepDays: body.keepDays, offsite: body.offsite, offsiteDeleteLocal: body.offsiteDeleteLocal },
+      details: { ...asked, changes: createdOf(asked) },
     });
     return state;
   }
@@ -121,10 +128,17 @@ export class BackupsController {
   @Put("config")
   @UpdateBackupConfigDocs()
   async updateConfig(@Body(new ZodValidationPipe(backupConfigSchema)) body: BackupConfigDto) {
+    const before = (await this.config.state()).config;
     const state = await this.config.request(body);
+    const asked = {
+      time: body.time,
+      keepDays: body.keepDays,
+      offsite: body.offsite,
+      offsiteDeleteLocal: body.offsiteDeleteLocal,
+    };
     await this.activity.record({
       action: "backup.config-requested",
-      details: { time: body.time, keepDays: body.keepDays, offsite: body.offsite, offsiteDeleteLocal: body.offsiteDeleteLocal },
+      details: { ...asked, changes: changesOf(before, asked) },
     });
     return state;
   }
