@@ -16,6 +16,7 @@ export const ProtectDocs = () =>
       description:
         "Sets its `is_protected` flag. A protected resource can be neither edited, nor deleted, nor given another owner, by " +
         "anyone, root included, until it is unprotected; every route that would do so answers 403 `protection.locked`. " +
+        "The password of a protected mailbox can still be changed. " +
         "An account or a domain can only be protected by a root account, whatever the permissions held: the permission covers mailboxes and aliases. Recorded in the activity journal.",
     }),
     params(),

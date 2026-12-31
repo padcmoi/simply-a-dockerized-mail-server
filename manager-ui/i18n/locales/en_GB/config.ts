@@ -11,6 +11,8 @@ export default {
   cadenceCardHint: "Send delays and anti-spam",
   postfixCardLabel: "Postfix",
   postfixCardHint: "Sender and text of bounce notifications, queue",
+  dmarcCardLabel: "DMARC reports",
+  dmarcCardHint: "Sending, hour, retention and report inboxes",
   generalCardLabel: "General",
   generalCardHint: "Public interface address",
   loginRiskCardLabel: "Sign-in from far away",

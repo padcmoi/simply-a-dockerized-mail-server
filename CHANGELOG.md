@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - 2026-12-28
+
+### Added
+
+- feat(mail-export): a utility apart from the stack, utils/mail-export with its own Docker Compose, serves over HTTPS with the mail server's certificate a Nuxt UI page built like the manager, light, dark or the system's theme, French or English after the browser, where a person picks a provider among thirteen or types an IMAP server, port and security, signs in with the mailbox's address and password, and has every folder and every mail exported in the background into a zip archive, a manifest.json with each folder's path, role, subscription and each mail's flags and date and one .eml per mail byte for byte, kept on the host outside git, resumed without fetching twice after a lost connection, a full disk or a restart, then downloaded with resume later from any browser with the same password, only a scrypt fingerprint of which is kept (31-12-2026)
+- feat(mail-export): sign in through Microsoft or Google instead of a password, each turned on by its keys in the .env and serving every account of the provider in the world, a person exporting their own mailbox, a Microsoft 365 administrator listing the mailboxes of the organization and exporting at once every one their account has full access to, a Google Workspace administrator every mailbox of the domain through a service account the domain authorized, one archive per mailbox, the tokens renewed while the export runs and an export signed in this way taking up by itself after a restart (31-12-2026)
+
+### Changed
+
+- refactor(ui): the DMARC report settings move to System > Configuration, into a DMARC reports page of routed tabs, Settings first, then the overview, the received and sent reports and the report inboxes of Mail > DMARC reports, so a setting is read beside its effect; Mail > DMARC reports keeps its four report screens and no longer holds the settings (28-12-2026)
+- chore(ci): the test suite of release/2.3.0 runs again on a new commit, its runs of the 2.2.1 rebase stayed queued on GitHub and were cancelled (30-12-2026)
+
+### Fixed
+
+- fix(mail-export): the port of a server typed by hand is a plain field of digits, empty by default with the usual port of the security picked shown greyed, instead of a stepper showing 0 (31-12-2026)
+- fix(ui): the former address of the DMARC report settings, /admin/dmarc/settings, leads to the Settings tab of System > Configuration > DMARC reports instead of a 404, for a bookmark or a tab loaded before the move (28-12-2026)
+- fix(ui): the DMARC reports page of System > Configuration opens on the overview, its first tab, with Settings last, at /admin/config/dmarc/settings (28-12-2026)
+- fix(api): a protected mailbox takes a new password again, from My space and from the recipient's edit page, instead of a refusal with protection.locked: protection guards the critical actions, and a password sent along with any other change stays refused (28-12-2026)
+
 ## [2.2.2] - 2026-12-31
 
 ### Fixed

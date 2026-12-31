@@ -31,7 +31,7 @@ describe("useDmarcAccess", () => {
     expect(access.canView.value).toBe(true);
     expect(access.canSend.value).toBe(false);
     root.value = true;
-    expect(useDmarcAccess().canManage.value).toBe(true);
+    expect(useDmarcAccess().canImport.value).toBe(true);
   });
 });
 

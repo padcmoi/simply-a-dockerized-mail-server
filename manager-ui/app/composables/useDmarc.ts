@@ -5,8 +5,14 @@ export function useDmarcAccess() {
     canView: can("view-dmarc-reports"),
     canSend: can("send-dmarc-reports"),
     canImport: can("import-dmarc-reports"),
-    canManage: can("manage-dmarc-settings"),
   };
+}
+
+// The report screens are drawn under Mail and again under System > Configuration:
+// a link inside them stays under the one it was opened from.
+export function useDmarcBase() {
+  const route = useRoute();
+  return computed(() => (route.path.startsWith("/admin/config/dmarc") ? "/admin/config/dmarc" : "/admin/dmarc"));
 }
 
 export function useDmarcActions() {

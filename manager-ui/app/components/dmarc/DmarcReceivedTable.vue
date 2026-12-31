@@ -17,6 +17,7 @@ defineProps<{
 const { t } = useI18n();
 const { formatDateTime } = useDateTime();
 const { period, count } = useDmarcFormat();
+const base = useDmarcBase();
 
 const columns = computed<DataTableColumn<DmarcIncomingReport>[]>(() => [
   { key: "periodBegin", label: t("dmarc.received.col.period"), value: (row) => row.periodBegin, searchable: false },
@@ -53,9 +54,7 @@ const columns = computed<DataTableColumn<DmarcIncomingReport>[]>(() => [
     </template>
 
     <template #orgName="{ row }">
-      <NuxtLink :to="`/admin/dmarc/received/${row.id}`" class="font-medium text-primary hover:underline">{{
-        row.orgName
-      }}</NuxtLink>
+      <NuxtLink :to="`${base}/received/${row.id}`" class="font-medium text-primary hover:underline">{{ row.orgName }}</NuxtLink>
     </template>
 
     <template #messages="{ row }">{{ count(row.messages) }}</template>

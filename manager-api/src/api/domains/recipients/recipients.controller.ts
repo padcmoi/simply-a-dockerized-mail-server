@@ -110,7 +110,8 @@ export class RecipientsController {
     body: UpdateRecipientDto
   ) {
     const domain = await this.svc.resolveDomain(domainId);
-    await this.protection.assertUnprotected("recipient", id);
+    // A password change is not one of the critical actions protection guards against.
+    if (Object.keys(body).some((key) => key !== "password")) await this.protection.assertUnprotected("recipient", id);
     return this.svc.update(id, body, domain);
   }
 

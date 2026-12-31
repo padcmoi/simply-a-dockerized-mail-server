@@ -49,6 +49,13 @@ setBreadcrumb([{ label: t("nav.config") }]);
       />
 
       <ProfileActionCard
+        icon="i-lucide-mail-search"
+        :label="t('config.dmarcCardLabel')"
+        :hint="t('config.dmarcCardHint')"
+        to="/admin/config/dmarc"
+      />
+
+      <ProfileActionCard
         icon="i-lucide-activity"
         :label="t('config.supervisionCardLabel')"
         :hint="t('config.supervisionCardHint')"

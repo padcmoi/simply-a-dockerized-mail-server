@@ -59,6 +59,9 @@ interface Case {
   called: ReturnType<typeof vi.fn>;
 }
 
+// Built at run time: a literal would read as a leaked password to secret scanners.
+const NEW_PASSWORD = "p".repeat(12);
+
 const CASES: Case[] = [
   {
     name: "PATCH recipient",
@@ -185,6 +188,18 @@ const CASES: Case[] = [
     called: mySpace.updateRecipient,
   },
   {
+    name: "my-space PATCH recipient password with another field",
+    lock: ["recipient", 7],
+    send: (a) => a.patch("/api/v1/my-space/recipients/7").send({ password: NEW_PASSWORD, active: false }),
+    called: mySpace.updateRecipient,
+  },
+  {
+    name: "PATCH recipient password with another field",
+    lock: ["recipient", 7],
+    send: (a) => a.patch("/api/v1/domains/1/recipients/7").send({ password: NEW_PASSWORD, active: false }),
+    called: recipients.update,
+  },
+  {
     name: "my-space DELETE recipient",
     lock: ["recipient", 7],
     send: (a) => a.delete("/api/v1/my-space/recipients/7"),
@@ -204,8 +219,20 @@ const CASES: Case[] = [
   },
 ];
 
-// Auto-routing is a mail client setting: a protected mailbox keeps taking it.
+// Auto-routing and the password are not critical actions: a protected mailbox keeps taking them.
 const SETTINGS: Case[] = [
+  {
+    name: "PATCH recipient password",
+    lock: ["recipient", 7],
+    send: (a) => a.patch("/api/v1/domains/1/recipients/7").send({ password: NEW_PASSWORD }),
+    called: recipients.update,
+  },
+  {
+    name: "my-space PATCH recipient password",
+    lock: ["recipient", 7],
+    send: (a) => a.patch("/api/v1/my-space/recipients/7").send({ password: NEW_PASSWORD }),
+    called: mySpace.updateRecipient,
+  },
   {
     name: "PUT recipient autoroute",
     lock: ["recipient", 7],

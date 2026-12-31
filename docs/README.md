@@ -59,6 +59,11 @@ or test it.
     groups, support, the server-wide tools and the configuration. It also
     holds [manager/branding.md](manager/branding.md): the icon, the logo and
     the favicon a company shows in place of the manager's own.
+15. [mail-export/](mail-export/) -- a utility apart from the stack, in
+    `utils/mail-export/` with its own Docker Compose: a page where a person
+    exports a whole mailbox from Gmail or any IMAP server into a zip archive and
+    downloads it later with the same password. The archive format Simply
+    imports is described there.
 
 ## Conventions used throughout the docs
 

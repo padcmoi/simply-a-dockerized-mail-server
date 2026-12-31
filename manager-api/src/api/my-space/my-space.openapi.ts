@@ -18,7 +18,10 @@ export const GetMyRecipientDocs = () =>
 export const UpdateMyRecipientDocs = () =>
   applyDecorators(
     recipientIdParam(),
-    ApiOperation({ summary: "Change the password or the active flag of a recipient the caller owns" })
+    ApiOperation({
+      summary: "Change the password or the active flag of a recipient the caller owns",
+      description: "A protected recipient answers 403 `protection.locked`, unless the body only changes its password.",
+    })
   );
 
 export const GetMyAutorouteDocs = () =>
